@@ -1,7 +1,15 @@
 
-const { getUserConnections } = require("./connections");
+const {
+    getUserConnections
+} = require("./connections");
 
-// Route a private message to its intended recipient.
+const {
+    recordMessageReceived,
+    recordMessageForwarded,
+    recordError
+} = require("./metrics");
+
+// Route a private message to its recipient.
 function routePrivateMessage(message) {
 
     if (
@@ -15,20 +23,31 @@ function routePrivateMessage(message) {
         throw new Error("Invalid private message");
     }
 
-    // Find all active connections of the recipient.
+    recordMessageReceived();
+
     const recipientConnections =
         getUserConnections(message.recipientId);
 
     let forwardedCount = 0;
     let failedCount = 0;
 
-    // Forward the message only to the recipient.
+    // Forward only to the intended recipient.
     for (const connection of recipientConnections) {
+
         try {
+
             connection.send(message);
+
             forwardedCount++;
+
+            recordMessageForwarded();
+
         } catch (error) {
+
             failedCount++;
+
+            recordError();
+
             console.error(
                 "Message forwarding failed:",
                 error.message
@@ -38,8 +57,12 @@ function routePrivateMessage(message) {
 
     return {
         messageId: message.id,
-        recipientOnline: recipientConnections.length > 0,
+
+        recipientOnline:
+            recipientConnections.length > 0,
+
         forwardedCount,
+
         failedCount
     };
 }

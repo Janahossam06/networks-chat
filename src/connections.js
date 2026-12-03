@@ -4,6 +4,9 @@ const connections = new Map();
 
 // Register a new client connection.
 function addConnection(connectionId, userId, send, protocol) {
+
+    const alreadyExists = connections.has(connectionId);
+
     connections.set(connectionId, {
         connectionId,
         userId,
@@ -12,11 +15,16 @@ function addConnection(connectionId, userId, send, protocol) {
         connectedAt: new Date().toISOString()
     });
 
+    if (!alreadyExists) {
+        require("./metrics").recordConnection();
+    }
+
     console.log(`Client connected: ${userId}`);
 }
 
 // Remove a disconnected client.
 function removeConnection(connectionId) {
+
     const connection = connections.get(connectionId);
 
     if (!connection) {
@@ -25,29 +33,37 @@ function removeConnection(connectionId) {
 
     connections.delete(connectionId);
 
-    console.log(`Client disconnected: ${connection.userId}`);
+    require("./metrics").recordDisconnection();
+
+    console.log(
+        `Client disconnected: ${connection.userId}`
+    );
 
     return true;
 }
 
-// Find all connections belonging to a particular user.
+// Find all connections belonging to a user.
 function getUserConnections(userId) {
+
     return Array.from(connections.values()).filter(
         connection => connection.userId === userId
     );
 }
 
-// Return information about all active connections.
+// Return information about active connections.
 function getAllConnections() {
-    return Array.from(connections.values()).map(connection => ({
-        connectionId: connection.connectionId,
-        userId: connection.userId,
-        protocol: connection.protocol,
-        connectedAt: connection.connectedAt
-    }));
+
+    return Array.from(connections.values()).map(
+        connection => ({
+            connectionId: connection.connectionId,
+            userId: connection.userId,
+            protocol: connection.protocol,
+            connectedAt: connection.connectedAt
+        })
+    );
 }
 
-// Return the number of active connections.
+// Return number of active connections.
 function getConnectionCount() {
     return connections.size;
 }
@@ -57,7 +73,6 @@ function isUserOnline(userId) {
     return getUserConnections(userId).length > 0;
 }
 
-// Export functions for use by other project files.
 module.exports = {
     addConnection,
     removeConnection,
