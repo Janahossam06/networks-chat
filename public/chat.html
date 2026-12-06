@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat - Real-Time Messaging System</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div class="chat-container">
+
+        <!-- Left sidebar -->
+        <aside class="sidebar">
+
+            <h2>Messages</h2>
+
+            <input
+    type="text"
+    id="searchInput"
+    placeholder="Search contacts..."
+    onkeyup="searchContacts()"
+>
+
+            <div class="contact active" onclick="openChat('Ahmed', this)">
+                <h3>Ahmed</h3>
+                <p class="last-message">Hey! How are you?</p>
+            </div>
+
+            <div class="contact" onclick="openChat('Sarah', this)">
+                <h3>Sarah</h3>
+                <p class="last-message">Hi! How was your day?</p>
+            </div>
+
+            <div class="contact" onclick="openChat('Omar', this)">
+                <h3>Omar</h3>
+                <p class="last-message">Thanks for your message.</p>
+            </div>
+
+            <div class="contact" onclick="openChat('Menna', this)">
+                <h3>Menna</h3>
+                <p class="last-message">Did you finish the assignment?</p>
+            </div>
+
+            <div class="contact" onclick="openChat('Youssef', this)">
+                <h3>Youssef</h3>
+                <p class="last-message">Let's meet tomorrow.</p>
+            </div>
+
+            <div class="contact" onclick="openChat('Salma', this)">
+                <h3>Salma</h3>
+                <p class="last-message">Thank you!</p>
+            </div>
+
+            <div class="contact" onclick="openChat('Ali', this)">
+                <h3>Ali</h3>
+                <p class="last-message">I'll send you the files.</p>
+            </div>
+
+            
+            <div class="contact" onclick="openChat('Nour', this)">
+                <h3>Nour</h3>
+                <p class="last-message">See you soon!</p>
+            </div>
+
+            <!-- Groups section -->
+          
+
+           
+<div class="group-item" onclick="openGroupChat('ProjectTeam', this)">
+    <h3>Project Team</h3>
+    <p>4 members</p>
+</div>
+
+<div class="group-item" onclick="openGroupChat('StudyGroup', this)">
+    <h3>Study Group</h3>
+    <p>5 members</p>
+</div>
+
+<div class="group-item" onclick="openGroupChat('Friends', this)">
+    <h3>Friends</h3>
+    <p>6 members</p>
+</div>
+
+
+        </aside>
+
+
+
+        <!-- Main chat area -->
+        <main class="chat-area">
+
+            <!-- Chat header -->
+            
+<header class="chat-header">
+    <h2 id="chatName">Ahmed</h2>
+    <p id="chatStatus">Online</p>
+    <p id="groupMembers"></p>
+</header>
+
+
+            <!-- Messages section -->
+            <div class="messages" id="messages">
+
+                <div class="message received">
+                    Hey! How are you?
+                </div>
+
+                <div class="message sent">
+                    I'm good, thanks!
+                </div>
+
+                <div class="message received">
+                    Are you working on the project?
+                </div>
+
+            </div>
+
+            <!-- Message input -->
+            <div class="message-input">
+
+                <input
+                    type="text"
+                    id="messageInput"
+                    placeholder="Type a message..."
+                    onkeydown="handleKeyPress(event)"
+                >
+
+                <button onclick="sendMessage()">Send</button>
+
+            </div>
+
+        </main>
+
+    </div>
+
+   <script src="js/script.js"></script>
+
+</body>
+</html>
