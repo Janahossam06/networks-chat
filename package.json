@@ -4,7 +4,8 @@
   "description": "CSEN 503 - Real-Time Client-Server Messaging System",
   "main": "index.js",
   "scripts": {
-       "test": "node tests/runAll.js"
+           "test": "node tests/runAll.js",
+    "db:reset": "node src/database/resetDatabase.js --yes"
   },
   "repository": {
     "type": "git",
