@@ -1,4 +1,37 @@
 
+// Temporary sample online/offline statuses
+const contactStatuses = {
+    Ahmed: "online",
+    Sarah: "offline",
+    Omar: "online",
+    Menna: "online",
+    Youssef: "offline",
+    Salma: "online",
+    Ali: "offline",
+    Nour: "online"
+};
+
+// Display online/offline indicators beside contacts
+function updateContactStatusIndicators() {
+
+    const contacts = document.querySelectorAll(".contact");
+
+    contacts.forEach(contact => {
+
+        const name = contact.querySelector("h3").textContent;
+        const status = contactStatuses[name];
+
+        contact.classList.remove("online", "offline");
+
+        if (status) {
+            contact.classList.add(status);
+        }
+
+    });
+}
+
+// Apply the sample statuses
+updateContactStatusIndicators();
 
 const conversations = {
 
@@ -71,7 +104,13 @@ function openChat(name,clickedContact) {
     document.getElementById("chatName").textContent = name;
 
     
-    document.getElementById("chatStatus").textContent = "Online";
+    const status = contactStatuses[name];
+
+const chatStatus = document.getElementById("chatStatus");
+
+chatStatus.textContent = status === "online" ? "Online" : "Offline";
+
+chatStatus.className = "chat-status " + status;
     document.getElementById("groupMembers").textContent = "";
 
     
@@ -198,11 +237,11 @@ function sendMessage() {
                     currentContact === "Friends";
 
     // Create a new message object
-    const newMessage = {
-        text: text,
-        type: "sent"
-    };
-
+   const newMessage = {
+    text:text,
+    type: "sent",
+    status: "Sent"
+};
     // Add the sender name for group messages
     if (isGroup) {
         newMessage.sender = "You";
@@ -231,6 +270,14 @@ function sendMessage() {
     messageText.textContent = text;
 
     messageElement.appendChild(messageText);
+
+    // Display the message delivery status
+const statusElement = document.createElement("small");
+statusElement.classList.add("message-status");
+statusElement.textContent = newMessage.status;
+
+messageElement.appendChild(statusElement);
+    
 
     // Add the message to the messages area
     const messagesArea = document.getElementById("messages");

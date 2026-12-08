@@ -163,13 +163,60 @@ a {
     color: #253b80;
 }
 
-.chat-header p {
+.chat-header .chat-status {
     text-align: left;
     margin: 0;
-    color: green;
     font-size: 13px;
+    color: #777;
 }
 
+/* Online status */
+.chat-status.online {
+    color: #16a34a;
+}
+
+/* Offline status */
+.chat-status.offline {
+    color: #888;
+}
+
+/* Group chat status */
+.chat-status.group {
+    color: #777;
+}
+
+/* Contact online/offline indicators */
+.contact h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.contact.online h3::after,
+.contact.offline h3::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.contact.online h3::after {
+    background-color: #16a34a;
+}
+
+.contact.offline h3::after {
+    background-color: #999;
+}
+
+/* Message delivery status */
+.message-status {
+    display: block;
+    font-size: 11px;
+    margin-top: 5px;
+    text-align: right;
+    color: #dbeafe;
+}
 /* MESSAGES */
 
 .messages {
