@@ -101,3 +101,70 @@ function displayConnectedClients(clients) {
 displayMetrics(sampleMetrics);
 
 displayConnectedClients(sampleMetrics.connectedClients);
+
+// Temporary sample message latency data
+const sampleLatency = [
+    120,
+    180,
+    95,
+    210,
+    150,
+    130,
+    175,
+    100
+];
+
+
+// Display message latency chart
+function displayLatencyChart(latencyData) {
+
+    const chartContainer = document.getElementById("latencyChart");
+
+    chartContainer.innerHTML = "";
+
+    latencyData.forEach((latency, index) => {
+
+        const messageRow = document.createElement("div");
+
+        messageRow.style.marginBottom = "15px";
+
+        const messageLabel = document.createElement("span");
+
+        messageLabel.textContent = "Message " + (index + 1) + ": " + latency + " ms";
+
+        messageLabel.style.display = "block";
+        messageLabel.style.marginBottom = "5px";
+
+        const bar = document.createElement("div");
+
+        bar.style.width = (latency / 250 * 100) + "%";
+        bar.style.height = "18px";
+        bar.style.backgroundColor = "#2563eb";
+        bar.style.borderRadius = "5px";
+
+        messageRow.appendChild(messageLabel);
+        messageRow.appendChild(bar);
+
+        chartContainer.appendChild(messageRow);
+    });
+}
+
+// Calculate average message latency
+function calculateAverageLatency(latencyData) {
+
+    const total = latencyData.reduce((sum, latency) => sum + latency, 0);
+
+    return (total / latencyData.length).toFixed(2);
+}
+
+
+// Display sample latency chart
+displayLatencyChart(sampleLatency);
+
+// Display average message latency
+const averageLatency = calculateAverageLatency(sampleLatency);
+
+document.getElementById("averageLatency").textContent =
+    averageLatency + " ms";
+
+

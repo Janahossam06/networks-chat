@@ -414,3 +414,34 @@ a {
         min-width: 500px;
     }
 }
+
+/* Message Delivery Latency Section */
+.latency-section {
+    background-color: white;
+    margin-top: 30px;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.latency-section h2 {
+    color: #222;
+    margin-bottom: 10px;
+}
+
+.latency-section p {
+    color: #777;
+    margin-bottom: 20px;
+}
+
+#latencyChart {
+    width: 100%;
+    min-height: 250px;
+}
+
+.latency-scale {
+    color: #777;
+    font-size: 13px;
+    text-align: right;
+    margin-top: 5px;
+}
