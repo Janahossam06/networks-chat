@@ -295,3 +295,122 @@ a {
 .group-item.active {
     background-color: #e6e6e6;
 }
+
+
+
+
+/* Monitoring Dashboard */
+
+.dashboard-container {
+    width: 90%;
+    max-width: 1200px;
+    margin: 40px auto;
+}
+
+.dashboard-header {
+    margin-bottom: 30px;
+}
+
+.dashboard-header h1 {
+    color: #222;
+    margin-bottom: 8px;
+}
+
+.dashboard-header p {
+    color: #777;
+}
+
+/* Statistics cards layout */
+.dashboard-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+/* Individual statistics card */
+.stat-card {
+    background-color: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.stat-card h3 {
+    color: #666;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+.stat-card p {
+    color: #2563eb;
+    font-size: 28px;
+    font-weight: bold;
+    margin: 0;
+}
+
+/* Responsive dashboard */
+@media (max-width: 768px) {
+    .dashboard-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* Connected Clients Section */
+
+.clients-section {
+    background-color: white;
+    margin-top: 30px;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.clients-section h2 {
+    color: #222;
+    margin-bottom: 20px;
+}
+
+/* Clients table */
+
+.clients-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.clients-table th,
+.clients-table td {
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.clients-table th {
+    color: #666;
+    font-size: 14px;
+    background-color: #f8fafc;
+}
+
+.clients-table td {
+    color: #333;
+    font-size: 14px;
+}
+
+/* Mobile table support */
+
+@media (max-width: 600px) {
+    .clients-section {
+        overflow-x: auto;
+    }
+
+    .clients-table {
+        min-width: 500px;
+    }
+}

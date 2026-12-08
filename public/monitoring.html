@@ -1,0 +1,104 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Monitoring Dashboard</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div class="dashboard-container">
+
+        <header class="dashboard-header">
+            <h1>Server Monitoring Dashboard</h1>
+            <p>Monitor your messaging server activity</p>
+        </header>
+
+        <main>
+
+            <section class="dashboard-stats">
+
+               
+<div class="stat-card">
+    <h3>Active Connections</h3>
+    <p id="activeConnections">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Total Connections</h3>
+    <p id="totalConnections">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Messages Received</h3>
+    <p id="messagesReceived">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Messages Forwarded</h3>
+    <p id="messagesForwarded">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Messages Per Second</h3>
+    <p id="messagesPerSecond">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Disconnections</h3>
+    <p id="disconnections">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Errors</h3>
+    <p id="errors">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Duplicate Messages</h3>
+    <p id="duplicateMessages">--</p>
+</div>
+
+<div class="stat-card">
+    <h3>Server Uptime</h3>
+    <p id="uptimeSeconds">--</p>
+</div>
+
+
+            </section>
+            
+<section class="clients-section">
+
+    <h2>Connected Clients</h2>
+
+    <table class="clients-table">
+
+        <thead>
+            <tr>
+                <th>User ID</th>
+                <th>Protocol</th>
+                <th>Connected At</th>
+            </tr>
+        </thead>
+
+        <tbody id="clientsTableBody">
+            <!-- Connected clients will appear here -->
+        </tbody>
+
+    </table>
+
+</section>
+
+
+        </main>
+
+    </div>
+<script src="js/monitoring.js"></script>
+</body>
+</html>
