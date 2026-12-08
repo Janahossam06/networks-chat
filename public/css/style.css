@@ -445,3 +445,79 @@ a {
     text-align: right;
     margin-top: 5px;
 }
+
+
+/* Responsive Chat Interface */
+
+@media (max-width: 768px) {
+
+    .chat-container {
+        width: 98%;
+        height: 90vh;
+    }
+
+    .sidebar {
+        width: 35%;
+        padding: 12px;
+    }
+
+    .messages {
+        padding: 12px;
+    }
+
+    .message {
+        max-width: 85%;
+    }
+
+    .chat-header {
+        padding: 12px;
+    }
+
+    .message-input {
+        padding: 10px;
+    }
+}
+
+
+/* Mobile Chat Layout */
+@media (max-width: 480px) {
+
+    .chat-container {
+        width: 100%;
+        height: 100vh;
+        border-radius: 0;
+    }
+
+    .sidebar {
+        width: 32%;
+        padding: 8px;
+    }
+
+    .sidebar h2 {
+        font-size: 17px;
+    }
+
+    .contact,
+    .group-item {
+        padding: 8px;
+    }
+
+    .contact h3,
+    .group-item h3 {
+        font-size: 13px;
+    }
+
+    .contact p,
+    .group-item p {
+        font-size: 11px;
+    }
+
+    .message {
+        max-width: 90%;
+        font-size: 13px;
+    }
+
+    .message-input button {
+        width: 70px;
+    }
+}
