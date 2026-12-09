@@ -57,6 +57,7 @@ function attachCustomWs(httpServer, { store, metrics }) {
         if (!clients.has(userId)) clients.set(userId, new Set());
         const wasOffline = clients.get(userId).size === 0;
         clients.get(userId).add(ws);
+        inc('connections');
         send(ws, { op: 'ACK', stage: 'connected', userId });
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(userId, f.lastSeq || 0) });
         for (const u of clients.keys()) if (u !== userId) send(ws, { op: 'PRESENCE', userId: u, status: 'online' });

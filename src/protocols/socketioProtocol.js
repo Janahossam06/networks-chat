@@ -27,6 +27,7 @@ function attachSocketIO(httpServer, { store, metrics }) {
     const userId = socket.userId;
     const wasOffline = !isOnline(userId);
     socket.join(room(userId));
+    inc('connections');
 
     // CONNECT equivalent: tell this client who is online, then send missed messages.
     for (const r of io.sockets.adapter.rooms.keys()) {
