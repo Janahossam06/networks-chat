@@ -156,3 +156,12 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 dev-server.js
+
+
+
+
+# SQLite database files (local data)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
