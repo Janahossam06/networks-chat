@@ -1,5 +1,5 @@
 const { WebSocketServer } = require('ws');
-const { validateMessage } = require('../src/protocols/message');
+const { validateMessage } = require('./message');
 
 // Custom protocol over raw WebSocket at /ws. Every frame is JSON:
 //   { op: 'CONNECT' | 'MESSAGE' | 'ACK' | 'SYNC' | 'ERROR' | 'PRESENCE', ... }
