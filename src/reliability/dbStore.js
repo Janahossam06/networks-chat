@@ -37,8 +37,8 @@ class DbStore {
     this.findOwn = d.prepare(`SELECT ${COLS} ${FROM} WHERE m.sender_id = ? AND m.client_message_id = ?`);
     this.findByClientId = d.prepare(`SELECT ${COLS} ${FROM} WHERE m.client_message_id = ?`);
     this.insert = d.prepare(`INSERT INTO messages
-      (client_message_id, sender_id, receiver_id, group_id, content, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)`);
+  (client_message_id, sender_id, receiver_id, group_id, content)
+  VALUES (?, ?, ?, ?, ?)`);
     this.since = d.prepare(`SELECT ${COLS} ${FROM}
       WHERE m.message_id > ? AND m.sender_id != ?
         AND (m.receiver_id = ? OR m.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?))
@@ -85,7 +85,6 @@ class DbStore {
       isGroup ? null : target,
       isGroup ? target : null,
       m.content,
-      m.timestamp || new Date().toISOString()
     );
     return { stored: this.toApi(this.findOwn.get(sender, m.id)), duplicate: false };
   }
