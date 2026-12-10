@@ -18,7 +18,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const DB_FILE = path.join(__dirname, 'messaging_system.db');
+// Same file as database.js uses (DB_PATH lets the tests use their own file)
+const DB_FILE = process.env.DB_PATH || path.join(__dirname, 'messaging_system.db');
 
 // Safety: refuse to run without --yes, so it can't happen by accident
 if (!process.argv.includes('--yes')) {
