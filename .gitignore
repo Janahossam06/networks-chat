@@ -165,4 +165,7 @@ dev-server.js
 *.db-journal
 *.sqlite
 *.sqlite3
+
+
+# Token signing secret (created by the server, must never be on GitHub)
 .token_secret

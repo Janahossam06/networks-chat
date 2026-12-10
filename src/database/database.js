@@ -2,8 +2,9 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const { createTables } = require('./schema');
 // Define where the database file will be stored
-const dbPath = path.join(__dirname, 'messaging_system.db');
-
+// DB_PATH can be set to use another file (the tests use their own test database)
+const dbPath = process.env.DB_PATH || 
+path.join(__dirname, 'messaging_system.db');
 // Create or open the database
 const db = new Database(dbPath);
 
