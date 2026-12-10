@@ -165,3 +165,4 @@ dev-server.js
 *.db-journal
 *.sqlite
 *.sqlite3
+.token_secret

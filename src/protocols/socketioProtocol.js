@@ -17,7 +17,9 @@ function attachSocketIO(httpServer, { store, metrics }) {
 
   // Authentication happens during the handshake. The server decides who the user is.
   io.use((socket, next) => {
-    const userId = store.verifyToken(socket.handshake.auth && socket.handshake.auth.token);
+    let userId = null;
+    try { userId = store.verifyToken(socket.handshake.auth && socket.handshake.auth.token); }
+    catch (e) { /* treated as a failed login below */ }
     if (!userId) { inc('errors'); return next(new Error('authentication failed')); }
     socket.userId = userId;
     next();
@@ -35,41 +37,66 @@ function attachSocketIO(httpServer, { store, metrics }) {
         socket.emit('presence', { userId: r.slice(5), status: 'online' });
       }
     }
-    socket.emit('sync', { messages: store.getMessagesSince(userId, Number(socket.handshake.auth.lastSeq) || 0) });
+    try {
+      socket.emit('sync', { messages: store.getMessagesSince(userId, Number(socket.handshake.auth.lastSeq) || 0) });
+    } catch (e) { inc('errors'); }
     if (wasOffline) socket.broadcast.emit('presence', { userId, status: 'online' });
 
     // MESSAGE: validate, check sender, store, ack, then forward.
     socket.on('message', (msg, ack) => {
       const reply = typeof ack === 'function' ? ack : () => {};
-      const problem = validateMessage(msg);
-      if (problem) { inc('errors'); return reply({ ok: false, reason: problem }); }
-      if (msg.senderId !== userId) {
-        inc('errors');
-        return reply({ ok: false, reason: 'senderId does not match authenticated user', id: msg.id });
-      }
-      inc('messagesReceived');
-      const { stored, duplicate } = store.saveMessage(msg);            // store BEFORE acknowledging
-      reply({ ok: true, stage: 'stored', id: stored.id, seq: stored.seq, duplicate });
-      if (duplicate) return inc('duplicatesDetected');                 // a retry: do not forward again
+      try {
+        const problem = validateMessage(msg);
+        if (problem) { inc('errors'); return reply({ ok: false, reason: problem }); }
+        if (msg.senderId !== userId) {
+          inc('errors');
+          return reply({ ok: false, reason: 'senderId does not match authenticated user', id: msg.id });
+        }
+        inc('messagesReceived');
 
-      const targets = stored.recipientType === 'group'
-        ? store.getGroupMembers(stored.recipientId).filter((u) => u !== userId)
-        : [stored.recipientId];
-      for (const u of targets) {
-        if (isOnline(u)) { io.to(room(u)).emit('message', stored); inc('messagesForwarded'); }
+        // The database can reject a message (unknown user, not a group member...).
+        // That must produce an error reply, never a crash.
+        let result;
+        try { result = store.saveMessage(msg); }        // store BEFORE acknowledging
+        catch (e) {
+          inc('errors');
+          return reply({ ok: false, reason: e.message, id: msg.id });
+        }
+        const { stored, duplicate } = result;
+        reply({ ok: true, stage: 'stored', id: stored.id, seq: stored.seq, duplicate });
+        if (duplicate) return inc('duplicatesDetected');               // a retry: do not forward again
+
+        const targets = stored.recipientType === 'group'
+          ? store.getGroupMembers(stored.recipientId).filter((u) => u !== userId)
+          : [stored.recipientId];
+        for (const u of targets) {
+          if (isOnline(u)) { io.to(room(u)).emit('message', stored); inc('messagesForwarded'); }
+        }
+      } catch (e) {
+        inc('errors');
+        reply({ ok: false, reason: 'internal error: ' + e.message });
       }
     });
 
     // Recipient confirms receipt -> tell the original sender (stage "delivered").
+    // Only the real recipient may confirm (the store checks userId).
     socket.on('delivered', ({ id } = {}) => {
-      const m = store.markDelivered(id);
-      if (m) io.to(room(m.senderId)).emit('delivered', { id: m.id });
+      try {
+        const m = store.markDelivered(id, userId);
+        if (m) io.to(room(m.senderId)).emit('delivered', { id: m.id });
+        else inc('errors');
+      } catch (e) { inc('errors'); }
     });
 
     // SYNC on demand: "send me everything after lastSeq".
     socket.on('sync', ({ lastSeq = 0 } = {}, ack) => {
-      const messages = store.getMessagesSince(userId, Number(lastSeq) || 0);
-      if (typeof ack === 'function') ack({ messages }); else socket.emit('sync', { messages });
+      try {
+        const messages = store.getMessagesSince(userId, Number(lastSeq) || 0);
+        if (typeof ack === 'function') ack({ messages }); else socket.emit('sync', { messages });
+      } catch (e) {
+        inc('errors');
+        if (typeof ack === 'function') ack({ messages: [], error: e.message });
+      }
     });
 
     socket.on('disconnect', () => {
