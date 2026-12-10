@@ -2,6 +2,9 @@
 CSEN 503 - Real-Time Client-Server Messaging System
 
 
+**Tested on:** Node.js v26.14.0, npm 11.21.3, Windows 11 (fresh `npm ci`, all tests passing).
+Also checked on Node.js v22 with npm 10 (Linux).
+
 ## How to install and run
 
 ### Requirements
