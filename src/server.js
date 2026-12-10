@@ -3,6 +3,9 @@ const express = require("express");
 const http = require("http");
 const path = require("path");
 
+const DbStore = require("./reliability/dbStore");
+const createApi = require("./api");
+
 const {
     attachTestSocket
 } = require("./testSocket");
@@ -16,6 +19,8 @@ const app = express();
 
 // Create the HTTP server.
 const server = http.createServer(app);
+// Initialize the shared SQLite database adapter.
+const store = new DbStore();
 
 // Network configuration.
 const PORT = 3000;
@@ -31,7 +36,8 @@ if (process.env.ENABLE_TEST_SOCKET === "1") {
 
 // Allow JSON requests.
 app.use(express.json());
-
+// Connect the application's HTTP API endpoints.
+app.use("/api", createApi(store));
 // Serve frontend files.
 app.use(express.static(
     path.join(__dirname, "../public")
@@ -59,6 +65,30 @@ app.get("/api/metrics", (req, res) => {
     res.set("Cache-Control", "no-store");
 
     res.json(getMetrics());
+});
+
+// Handle unexpected API errors.
+app.use("/api", (error, req, res, next) => {
+
+    console.error("API error:", error);
+
+    if (res.headersSent) {
+        return next(error);
+    }
+
+    if (error.type === "entity.parse.failed") {
+        return res.status(400).json({
+            success: false,
+            error: "INVALID_JSON",
+            message: "Invalid JSON request"
+        });
+    }
+
+    return res.status(500).json({
+        success: false,
+        error: "INTERNAL_ERROR",
+        message: "An unexpected server error occurred"
+    });
 });
 
 // Start listening for connections.
