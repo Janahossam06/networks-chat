@@ -62,10 +62,18 @@ assert.throws(() => store.saveMessage(mk('g2', dave, String(groupId), 'group')),
 console.log('PASS 5 group safety: non-member rejected');
 
 // 6. delivered status
-const d = store.markDelivered('m1');
+assert.strictEqual(store.markDelivered('m1', carol), null); // carol is not the recipient
+assert.strictEqual(store.markDelivered('m1', alice), null); // the sender cannot confirm either
+const d = store.markDelivered('m1', bob);                   // bob is the recipient
 assert.strictEqual(d.senderId, alice);
 assert.strictEqual(d.status, 'delivered');
-assert.strictEqual(store.markDelivered('nope'), null);
-console.log('PASS 6 delivery: sender id returned, status delivered');
+assert.strictEqual(store.markDelivered('nope', bob), null);
+assert.ok(store.markDelivered('g1', carol));                // group member may confirm a group message
+assert.strictEqual(store.markDelivered('g1', dave), null);  // non-member may not
+console.log('PASS 6 delivery: only the real recipient can confirm');
+
+// 7. invalid recipient throws instead of crashing the server
+assert.throws(() => store.saveMessage(mk('x1', alice, '99999')), /does not exist/);
+console.log('PASS 7 bad recipient: rejected with an error');
 
 console.log('\nDBSTORE TESTS PASSED');

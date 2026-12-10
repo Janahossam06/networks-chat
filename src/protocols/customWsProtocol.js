@@ -40,13 +40,16 @@ function attachCustomWs(httpServer, { store, metrics }) {
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
 
-    ws.on('message', (raw) => {
+    const handle = (raw) => {
       let f;
       try { f = JSON.parse(raw); }
       catch { inc('errors'); return send(ws, { op: 'ERROR', reason: 'invalid JSON' }); }
+      if (!f || typeof f !== 'object') { inc('errors'); return send(ws, { op: 'ERROR', reason: 'invalid frame' }); }
 
       // CONNECT: authenticate, register the socket, then sync what was missed.
       if (f.op === 'CONNECT') {
+        // One socket = one identity: a repeated CONNECT is refused, never registered twice.
+        if (ws.userId) { inc('errors'); return send(ws, { op: 'ERROR', reason: 'already connected' }); }
         const userId = store.verifyToken(f.token);
         if (!userId) {
           inc('errors');
@@ -77,7 +80,16 @@ function attachCustomWs(httpServer, { store, metrics }) {
           return send(ws, { op: 'ERROR', reason: 'senderId does not match authenticated user', id: msg.id });
         }
         inc('messagesReceived');
-        const { stored, duplicate } = store.saveMessage(msg);          // store BEFORE acknowledging
+
+        // The database can reject a message (unknown user, not a group member...).
+        // That must produce an error reply, never a crash.
+        let result;
+        try { result = store.saveMessage(msg); }       // store BEFORE acknowledging
+        catch (e) {
+          inc('errors');
+          return send(ws, { op: 'ERROR', reason: e.message, id: msg.id });
+        }
+        const { stored, duplicate } = result;
         send(ws, { op: 'ACK', stage: 'stored', id: stored.id, seq: stored.seq, duplicate });
         if (duplicate) return inc('duplicatesDetected');               // a retry: do not forward again
         for (const u of recipientsOf(stored)) {
@@ -85,13 +97,24 @@ function attachCustomWs(httpServer, { store, metrics }) {
         }
       }
       else if (f.op === 'ACK' && f.stage === 'delivered') {
-        const m = store.markDelivered(f.id);
+        // Only the real recipient may confirm delivery (the store checks ws.userId).
+        const m = store.markDelivered(f.id, ws.userId);
         if (m) sendToUser(m.senderId, { op: 'ACK', stage: 'delivered', id: m.id });
+        else inc('errors');
       }
       else if (f.op === 'SYNC') {
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(ws.userId, f.lastSeq || 0) });
       }
       else { inc('errors'); send(ws, { op: 'ERROR', reason: `unknown op ${f.op}` }); }
+    };
+
+    // Safety net: any unexpected error answers this one client and never reaches the process.
+    ws.on('message', (raw) => {
+      try { handle(raw); }
+      catch (e) {
+        inc('errors');
+        send(ws, { op: 'ERROR', reason: 'internal error: ' + e.message });
+      }
     });
 
     // A closed or crashed socket removes only itself; other users are untouched.

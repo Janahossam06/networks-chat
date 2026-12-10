@@ -32,6 +32,7 @@ class ReliableSocketIOClient {
   }
 
   transmit(id) {
+    if (this.closed) return;
     const p = this.pending.get(id);
     if (!p) return;
     clearTimeout(p.timer);
@@ -59,7 +60,12 @@ class ReliableSocketIOClient {
     this.onMessage(m);
   }
 
-  close() { this.socket.close(); }
+  close() {
+  this.closed = true;
+  for (const p of this.pending.values()) clearTimeout(p.timer);
+  this.pending.clear();
+  this.socket.close();
+}
 }
 
 if (typeof module !== 'undefined') module.exports = ReliableSocketIOClient;
