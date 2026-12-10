@@ -41,7 +41,15 @@
                 >
             </div>
 
-            <button type="submit">Login</button>
+           <div class="input-group">
+    <label for="protocol">Choose Communication Protocol</label>
+    <select id="protocol" name="protocol">
+        <option value="socketio">Socket.IO</option>
+        <option value="websocket">Custom WebSocket</option>
+    </select>
+</div>
+
+<button type="submit">Login</button>
 
         </form>
 
@@ -52,7 +60,7 @@
 
     </div>
 
-    <script src="script.js"></script>
+    <script src="js/auth.js"></script>
 
 </body>
 
