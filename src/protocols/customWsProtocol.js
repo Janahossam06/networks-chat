@@ -3,7 +3,7 @@ const { validateMessage } = require('./message');
 
 // Custom protocol over raw WebSocket at /ws. Every frame is JSON:
 //   { op: 'CONNECT' | 'MESSAGE' | 'ACK' | 'SYNC' | 'ERROR' | 'PRESENCE', ... }
-function attachCustomWs(httpServer, { store, metrics }) {
+function attachCustomWs(httpServer, { store, metrics, bus }) {
   const inc = (name) => metrics && metrics.increment && metrics.increment(name);
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Map(); // userId -> Set of sockets (one user may have several devices)
@@ -35,6 +35,21 @@ function attachCustomWs(httpServer, { store, metrics }) {
       ? store.getGroupMembers(msg.recipientId).filter((u) => u !== msg.senderId)
       : [msg.recipientId];
 
+  // Cross-protocol bridge: messages and delivery confirmations that come from the
+  // Socket.IO side are forwarded here, so a WebSocket user can chat with a Socket.IO user.
+  if (bus) {
+    bus.on('stored', ({ origin, message }) => {
+      if (origin === 'ws') return;                 // already delivered by this protocol
+      for (const u of recipientsOf(message)) {
+        if (sendToUser(u, { op: 'MESSAGE', message })) inc('messagesForwarded');
+      }
+    });
+    bus.on('delivered', ({ origin, message }) => {
+      if (origin === 'ws') return;
+      sendToUser(message.senderId, { op: 'ACK', stage: 'delivered', id: message.id });
+    });
+  }
+
   wss.on('connection', (ws) => {
     ws.userId = null;
     ws.isAlive = true;
@@ -61,6 +76,7 @@ function attachCustomWs(httpServer, { store, metrics }) {
         const wasOffline = clients.get(userId).size === 0;
         clients.get(userId).add(ws);
         inc('connections');
+        if (bus) bus.emit('connected', { userId, protocol: 'ws' });   // hook for the connection manager
         send(ws, { op: 'ACK', stage: 'connected', userId });
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(userId, f.lastSeq || 0) });
         for (const u of clients.keys()) if (u !== userId) send(ws, { op: 'PRESENCE', userId: u, status: 'online' });
@@ -95,11 +111,15 @@ function attachCustomWs(httpServer, { store, metrics }) {
         for (const u of recipientsOf(stored)) {
           if (sendToUser(u, { op: 'MESSAGE', message: stored })) inc('messagesForwarded');
         }
+        if (bus) bus.emit('stored', { origin: 'ws', message: stored });   // let Socket.IO users get it too
       }
       else if (f.op === 'ACK' && f.stage === 'delivered') {
         // Only the real recipient may confirm delivery (the store checks ws.userId).
         const m = store.markDelivered(f.id, ws.userId);
-        if (m) sendToUser(m.senderId, { op: 'ACK', stage: 'delivered', id: m.id });
+        if (m) {
+          sendToUser(m.senderId, { op: 'ACK', stage: 'delivered', id: m.id });
+          if (bus) bus.emit('delivered', { origin: 'ws', message: m });
+        }
         else inc('errors');
       }
       else if (f.op === 'SYNC') {
@@ -121,6 +141,7 @@ function attachCustomWs(httpServer, { store, metrics }) {
     ws.on('close', () => {
       if (!ws.userId) return;
       inc('disconnections');
+      if (bus) bus.emit('disconnected', { userId: ws.userId, protocol: 'ws' });
       const set = clients.get(ws.userId);
       if (set) {
         set.delete(ws);

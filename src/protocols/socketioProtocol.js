@@ -3,7 +3,7 @@ const { validateMessage } = require('./message');
 
 // Protocol 1: Socket.IO. Same behaviour as the custom protocol, but the library
 // provides event names, ack callbacks, rooms and automatic reconnection.
-function attachSocketIO(httpServer, { store, metrics }) {
+function attachSocketIO(httpServer, { store, metrics, bus }) {
   const inc = (name) => metrics && metrics.increment && metrics.increment(name);
   const io = new Server(httpServer, {
     cors: { origin: '*' },
@@ -14,6 +14,24 @@ function attachSocketIO(httpServer, { store, metrics }) {
 
   const room = (userId) => `user:${userId}`;           // one room per user = private routing target
   const isOnline = (userId) => io.sockets.adapter.rooms.has(room(userId));
+
+  // Cross-protocol bridge: messages and delivery confirmations that come from the
+  // custom WebSocket side are forwarded here, so a Socket.IO user can chat with a WebSocket user.
+  if (bus) {
+    bus.on('stored', ({ origin, message }) => {
+      if (origin === 'io') return;                 // already delivered by this protocol
+      const targets = message.recipientType === 'group'
+        ? store.getGroupMembers(message.recipientId).filter((u) => u !== message.senderId)
+        : [message.recipientId];
+      for (const u of targets) {
+        if (isOnline(u)) { io.to(room(u)).emit('message', message); inc('messagesForwarded'); }
+      }
+    });
+    bus.on('delivered', ({ origin, message }) => {
+      if (origin === 'io') return;
+      io.to(room(message.senderId)).emit('delivered', { id: message.id });
+    });
+  }
 
   // Authentication happens during the handshake. The server decides who the user is.
   io.use((socket, next) => {
@@ -30,6 +48,7 @@ function attachSocketIO(httpServer, { store, metrics }) {
     const wasOffline = !isOnline(userId);
     socket.join(room(userId));
     inc('connections');
+    if (bus) bus.emit('connected', { userId, protocol: 'io' });   // hook for the connection manager
 
     // CONNECT equivalent: tell this client who is online, then send missed messages.
     for (const r of io.sockets.adapter.rooms.keys()) {
@@ -72,6 +91,7 @@ function attachSocketIO(httpServer, { store, metrics }) {
         for (const u of targets) {
           if (isOnline(u)) { io.to(room(u)).emit('message', stored); inc('messagesForwarded'); }
         }
+        if (bus) bus.emit('stored', { origin: 'io', message: stored });   // let WebSocket users get it too
       } catch (e) {
         inc('errors');
         reply({ ok: false, reason: 'internal error: ' + e.message });
@@ -83,7 +103,10 @@ function attachSocketIO(httpServer, { store, metrics }) {
     socket.on('delivered', ({ id } = {}) => {
       try {
         const m = store.markDelivered(id, userId);
-        if (m) io.to(room(m.senderId)).emit('delivered', { id: m.id });
+        if (m) {
+          io.to(room(m.senderId)).emit('delivered', { id: m.id });
+          if (bus) bus.emit('delivered', { origin: 'io', message: m });
+        }
         else inc('errors');
       } catch (e) { inc('errors'); }
     });
@@ -101,6 +124,7 @@ function attachSocketIO(httpServer, { store, metrics }) {
 
     socket.on('disconnect', () => {
       inc('disconnections');
+      if (bus) bus.emit('disconnected', { userId, protocol: 'io' });
       if (!isOnline(userId)) io.emit('presence', { userId, status: 'offline' });
     });
   });
