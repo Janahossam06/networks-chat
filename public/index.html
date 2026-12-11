@@ -17,17 +17,17 @@
 
         <p class="subtitle">Login to your messaging account</p>
 
-        <form id="loginForm">
+        <form id="loginForm" onsubmit="loginUser(event)">
 
             <div class="input-group">
-                <label for="email">Email</label>
-                <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    placeholder="Enter your email"
-                    required
-                >
+                <label for="identifier">Username or Email</label>
+<input
+    type="text"
+    id="identifier"
+    name="identifier"
+    placeholder="Enter your username or email"
+    required
+>
             </div>
 
             <div class="input-group">
@@ -48,6 +48,8 @@
         <option value="websocket">Custom WebSocket</option>
     </select>
 </div>
+
+<p id="loginMessage"></p>
 
 <button type="submit">Login</button>
 
