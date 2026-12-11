@@ -96,6 +96,38 @@ function getMetrics() {
     };
 }
 
+// Compatibility adapter for Member 2's protocols.
+function increment(name) {
+
+    switch (name) {
+
+        case "connections":
+            recordConnection();
+            break;
+
+        case "disconnections":
+            recordDisconnection();
+            break;
+
+        case "messagesReceived":
+            recordMessageReceived();
+            break;
+
+        case "messagesForwarded":
+            recordMessageForwarded();
+            break;
+
+        case "duplicatesDetected":
+            recordDuplicate();
+            break;
+
+        case "errors":
+            recordError();
+            break;
+    }
+}
+
+
 module.exports = {
     recordConnection,
     recordDisconnection,
@@ -103,5 +135,6 @@ module.exports = {
     recordMessageForwarded,
     recordError,
     recordDuplicate,
-    getMetrics
+    getMetrics,
+    increment
 };
