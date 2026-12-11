@@ -16,6 +16,7 @@ const {
 const {
     createGroup,
     getUserGroups,
+    getGroup,
     getGroupMessages,
     getGroupMembers,
     isGroupMember,
