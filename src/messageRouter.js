@@ -1,6 +1,7 @@
 
 const {
-    getUserConnections
+    getUserConnections,
+    sendEventToUser
 } = require("./connections");
 
 const {
@@ -67,6 +68,73 @@ function routePrivateMessage(message) {
     };
 }
 
+// Route an already validated and stored message.
+function routeStoredMessage(message, store) {
+
+    if (
+        !message ||
+        typeof message.senderId !== "string" ||
+        typeof message.recipientId !== "string" ||
+        typeof message.id !== "string" ||
+        !["user", "group"].includes(message.recipientType)
+    ) {
+        throw new Error("Invalid stored message");
+    }
+
+    let recipients;
+
+    // Determine the intended recipients.
+    if (message.recipientType === "user") {
+
+        recipients = [message.recipientId];
+
+    } else {
+
+        recipients = store
+            .getGroupMembers(message.recipientId)
+            .map(String)
+            .filter(userId => userId !== message.senderId);
+    }
+
+    // Avoid duplicate recipients.
+    recipients = [...new Set(recipients)];
+
+    let forwardedCount = 0;
+    const onlineRecipients = [];
+    const offlineRecipients = [];
+
+    // Deliver using the shared connection manager.
+    for (const userId of recipients) {
+
+        const sentCount = sendEventToUser(
+            userId,
+            "message",
+            message
+        );
+
+        if (sentCount > 0) {
+
+            onlineRecipients.push(userId);
+            forwardedCount += sentCount;
+            recordMessageForwarded(sentCount);
+
+        } else {
+
+            offlineRecipients.push(userId);
+        }
+    }
+
+    return {
+        messageId: message.id,
+        recipientCount: recipients.length,
+        forwardedCount,
+        onlineRecipients,
+        offlineRecipients
+    };
+}
+
+
 module.exports = {
-    routePrivateMessage
+    routePrivateMessage,
+    routeStoredMessage
 };
