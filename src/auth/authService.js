@@ -24,6 +24,10 @@ const MAX_PASSWORD_LENGTH = 128;
 const SALT_BYTES = 16;   // random salt size
 const KEY_LENGTH = 64;   // length of the hash in bytes
 
+// A fake "salt:hash" used when the username/email does not exist. Checking the
+// password against it takes as long as a real check, so the response time does
+// not reveal which usernames exist (unknown user and wrong password look the same).
+const DUMMY_HASH = `${'0'.repeat(SALT_BYTES * 2)}:${'0'.repeat(KEY_LENGTH * 2)}`;
 // ---------------------------------------------------------------------------
 // Prepared SQL statements (compiled once, reused on every call = faster)
 // ---------------------------------------------------------------------------
@@ -160,10 +164,11 @@ async function loginUser(identifier, password) {
 
     const cleanIdentifier = identifier.trim();
     const row = findForLoginStmt.get(cleanIdentifier, cleanIdentifier);
-
-    // Same error for "no such user" and "wrong password", so nobody can
-    // use the login form to discover which usernames exist.
-    if (!row || !(await verifyPassword(password, row.password_hash))) {
+    // Same error AND same time for "no such user" and "wrong password", so nobody
+    // can use the login form to discover which usernames exist.
+    // (Without the dummy check, an unknown user answered in 0.2 ms vs ~170 ms.)
+    const passwordOk = await verifyPassword(password, row ? row.password_hash : DUMMY_HASH);
+    if (!row || !passwordOk) {
         return fail('INVALID_CREDENTIALS', 'Invalid username/email or password');
     }
 
