@@ -3,7 +3,7 @@ const { validateMessage } = require('./message');
 
 // Custom protocol over raw WebSocket at /ws. Every frame is JSON:
 //   { op: 'CONNECT' | 'MESSAGE' | 'ACK' | 'SYNC' | 'ERROR' | 'PRESENCE', ... }
-function attachCustomWs(httpServer, { store, metrics, bus }) {
+function attachCustomWs(httpServer, { store, metrics, bus, bridge = true }) {
   const inc = (name) => metrics && metrics.increment && metrics.increment(name);
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Map(); // userId -> Set of sockets (one user may have several devices)
@@ -37,7 +37,8 @@ function attachCustomWs(httpServer, { store, metrics, bus }) {
 
   // Cross-protocol bridge: messages and delivery confirmations that come from the
   // Socket.IO side are forwarded here, so a WebSocket user can chat with a Socket.IO user.
-  if (bus) {
+  // Pass bridge: false in the deps if the server does the cross-protocol routing itself.
+  if (bus && bridge) {
     bus.on('stored', ({ origin, message }) => {
       if (origin === 'ws') return;                 // already delivered by this protocol
       for (const u of recipientsOf(message)) {
@@ -75,8 +76,8 @@ function attachCustomWs(httpServer, { store, metrics, bus }) {
         if (!clients.has(userId)) clients.set(userId, new Set());
         const wasOffline = clients.get(userId).size === 0;
         clients.get(userId).add(ws);
-        inc('connections');
-        if (bus) bus.emit('connected', { userId, protocol: 'ws' });   // hook for the connection manager
+        // Connections are counted by the server's connection manager, from this event.
+        if (bus) bus.emit('connected', { userId, protocol: 'ws' });
         send(ws, { op: 'ACK', stage: 'connected', userId });
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(userId, f.lastSeq || 0) });
         for (const u of clients.keys()) if (u !== userId) send(ws, { op: 'PRESENCE', userId: u, status: 'online' });
@@ -140,7 +141,6 @@ function attachCustomWs(httpServer, { store, metrics, bus }) {
     // A closed or crashed socket removes only itself; other users are untouched.
     ws.on('close', () => {
       if (!ws.userId) return;
-      inc('disconnections');
       if (bus) bus.emit('disconnected', { userId: ws.userId, protocol: 'ws' });
       const set = clients.get(ws.userId);
       if (set) {

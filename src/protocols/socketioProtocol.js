@@ -3,7 +3,7 @@ const { validateMessage } = require('./message');
 
 // Protocol 1: Socket.IO. Same behaviour as the custom protocol, but the library
 // provides event names, ack callbacks, rooms and automatic reconnection.
-function attachSocketIO(httpServer, { store, metrics, bus }) {
+function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
   const inc = (name) => metrics && metrics.increment && metrics.increment(name);
   const io = new Server(httpServer, {
     cors: { origin: '*' },
@@ -17,7 +17,8 @@ function attachSocketIO(httpServer, { store, metrics, bus }) {
 
   // Cross-protocol bridge: messages and delivery confirmations that come from the
   // custom WebSocket side are forwarded here, so a Socket.IO user can chat with a WebSocket user.
-  if (bus) {
+  // Pass bridge: false in the deps if the server does the cross-protocol routing itself.
+  if (bus && bridge) {
     bus.on('stored', ({ origin, message }) => {
       if (origin === 'io') return;                 // already delivered by this protocol
       const targets = message.recipientType === 'group'
@@ -47,8 +48,8 @@ function attachSocketIO(httpServer, { store, metrics, bus }) {
     const userId = socket.userId;
     const wasOffline = !isOnline(userId);
     socket.join(room(userId));
-    inc('connections');
-    if (bus) bus.emit('connected', { userId, protocol: 'io' });   // hook for the connection manager
+    // Connections are counted by the server's connection manager, from this event.
+    if (bus) bus.emit('connected', { userId, protocol: 'io' });
 
     // CONNECT equivalent: tell this client who is online, then send missed messages.
     for (const r of io.sockets.adapter.rooms.keys()) {
@@ -123,7 +124,6 @@ function attachSocketIO(httpServer, { store, metrics, bus }) {
     });
 
     socket.on('disconnect', () => {
-      inc('disconnections');
       if (bus) bus.emit('disconnected', { userId, protocol: 'io' });
       if (!isOnline(userId)) io.emit('presence', { userId, status: 'offline' });
     });
