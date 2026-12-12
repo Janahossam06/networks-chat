@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node tests/runAll.js",
+    "test:backend": "node tests/runBackendTests.js",
     "db:reset": "node src/database/resetDatabase.js --yes"
   },
   "repository": {

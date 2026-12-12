@@ -47,11 +47,19 @@ CREATE TABLE IF NOT EXISTS messages (
     UNIQUE (sender_id, client_message_id)
 );
 
--- Indexes: make history lookups fast
-CREATE INDEX IF NOT EXISTS idx_messages_private
-    ON messages (sender_id, receiver_id, created_at);
-CREATE INDEX IF NOT EXISTS idx_messages_group
-    ON messages (group_id, created_at);
+-- Indexes: make history lookups fast.
+-- "Partial" indexes (WHERE ...) only contain private OR group messages, so
+-- SQLite can never use the group index to look up "group_id IS NULL"
+-- (which would match every private message). message_id = the order we read in.
+DROP INDEX IF EXISTS idx_messages_private;  -- old version (sorted by created_at)
+DROP INDEX IF EXISTS idx_messages_group;    -- old version (also held private messages)
+CREATE INDEX IF NOT EXISTS idx_private_sender
+    ON messages (sender_id, receiver_id, message_id) WHERE group_id IS NULL;
+CREATE INDEX IF NOT EXISTS idx_private_receiver
+    ON messages (receiver_id, message_id) WHERE group_id IS NULL;
+CREATE INDEX IF NOT EXISTS idx_group_messages
+    ON messages (group_id, message_id) WHERE group_id IS NOT NULL;
+    
 CREATE INDEX IF NOT EXISTS idx_group_members_user
     ON group_members (user_id);
 `;
