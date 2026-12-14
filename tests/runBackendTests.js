@@ -11,6 +11,7 @@ const tests = [
     "memoryStore.test.js",
     "dbStore.test.js",
     "requirements.test.js",
+    "crossProtocol.test.js",
     "api.test.js"
 ];
 

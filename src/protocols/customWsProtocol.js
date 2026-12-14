@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const { validateMessage } = require('./message');
 
@@ -53,6 +54,7 @@ function attachCustomWs(httpServer, { store, metrics, bus, bridge = true }) {
 
   wss.on('connection', (ws) => {
     ws.userId = null;
+    ws.connectionId = `ws:${randomUUID()}`;
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
 
@@ -77,8 +79,26 @@ function attachCustomWs(httpServer, { store, metrics, bus, bridge = true }) {
         const wasOffline = clients.get(userId).size === 0;
         clients.get(userId).add(ws);
         // Connections are counted by the server's connection manager, from this event.
-        if (bus) bus.emit('connected', { userId, protocol: 'ws' });
-        send(ws, { op: 'ACK', stage: 'connected', userId });
+if (bus) bus.emit('connected', {
+    connectionId: ws.connectionId,
+    userId,
+    protocol: 'ws',
+    send: (payload, event = 'message') => {
+        if (ws.readyState !== 1) return false;
+
+        if (event === 'message') {
+            send(ws, { op: 'MESSAGE', message: payload });
+        } else if (event === 'presence') {
+            send(ws, { op: 'PRESENCE', ...payload });
+        } else if (event === 'delivered') {
+            send(ws, { op: 'ACK', stage: 'delivered', ...payload });
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+});        send(ws, { op: 'ACK', stage: 'connected', userId });
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(userId, f.lastSeq || 0) });
         for (const u of clients.keys()) if (u !== userId) send(ws, { op: 'PRESENCE', userId: u, status: 'online' });
         if (wasOffline) broadcastPresence(userId, 'online');
@@ -141,8 +161,11 @@ function attachCustomWs(httpServer, { store, metrics, bus, bridge = true }) {
     // A closed or crashed socket removes only itself; other users are untouched.
     ws.on('close', () => {
       if (!ws.userId) return;
-      if (bus) bus.emit('disconnected', { userId: ws.userId, protocol: 'ws' });
-      const set = clients.get(ws.userId);
+if (bus) bus.emit('disconnected', {
+    connectionId: ws.connectionId,
+    userId: ws.userId,
+    protocol: 'ws'
+});      const set = clients.get(ws.userId);
       if (set) {
         set.delete(ws);
         if (set.size === 0) { clients.delete(ws.userId); broadcastPresence(ws.userId, 'offline'); }

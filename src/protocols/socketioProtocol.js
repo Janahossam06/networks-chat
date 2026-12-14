@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
 const { validateMessage } = require('./message');
+const { randomUUID } = require('node:crypto');
 
 // Protocol 1: Socket.IO. Same behaviour as the custom protocol, but the library
 // provides event names, ack callbacks, rooms and automatic reconnection.
@@ -49,8 +50,16 @@ function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
     const wasOffline = !isOnline(userId);
     socket.join(room(userId));
     // Connections are counted by the server's connection manager, from this event.
-    if (bus) bus.emit('connected', { userId, protocol: 'io' });
-
+if (bus) bus.emit('connected', {
+    connectionId: `io:${socket.id}`,
+    userId,
+    protocol: 'io',
+    send: (payload, event = 'message') => {
+        if (!socket.connected) return false;
+        socket.emit(event, payload);
+        return true;
+    }
+});
     // CONNECT equivalent: tell this client who is online, then send missed messages.
     for (const r of io.sockets.adapter.rooms.keys()) {
       if (r.startsWith('user:') && r !== room(userId)) {
@@ -124,8 +133,11 @@ function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
     });
 
     socket.on('disconnect', () => {
-      if (bus) bus.emit('disconnected', { userId, protocol: 'io' });
-      if (!isOnline(userId)) io.emit('presence', { userId, status: 'offline' });
+if (bus) bus.emit('disconnected', {
+    connectionId: `io:${socket.id}`,
+    userId,
+    protocol: 'io'
+});      if (!isOnline(userId)) io.emit('presence', { userId, status: 'offline' });
     });
   });
 

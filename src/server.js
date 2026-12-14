@@ -2,6 +2,10 @@
 const express = require("express");
 const http = require("http");
 const path = require("path");
+const {
+    addConnection,
+    removeConnection
+} = require("./connections");
 
 const DbStore = require("./reliability/dbStore");
 const createApi = require("./api");
@@ -21,10 +25,35 @@ const server = http.createServer(app);
 // Initialize the shared SQLite database adapter.
 const store = new DbStore();
 // Initialize both real-time messaging protocols.
-attachProtocols(server, {
+
+// Initialize both messaging protocols.
+const { io, wss, bus } = attachProtocols(server, {
     store: store,
     metrics: metrics
 });
+
+// Register authenticated connections from both protocols.
+bus.on("connected", ({
+    connectionId,
+    userId,
+    protocol,
+    send
+}) => {
+
+    addConnection(
+        connectionId,
+        userId,
+        send,
+        protocol === "io" ? "socketio" : "websocket"
+    );
+});
+
+// Remove disconnected clients.
+bus.on("disconnected", ({ connectionId }) => {
+
+    removeConnection(connectionId);
+});
+
 
 // Network configuration.
 const PORT = 3000;
