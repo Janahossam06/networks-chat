@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-14T11:58:12.002Z",
+  "environment": {
+    "node": "v26.14.0",
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900H",
+    "ramGB": 15.7,
+    "network": "localhost"
+  },
+  "methodology": {
+    "protocols": "Mixed Socket.IO and Custom WebSocket",
+    "account": "One test account, multiple connections",
+    "repetitions": 3,
+    "requestsPerTrial": 30
+  },
+  "results": [
+    {
+      "clients": 1,
+      "avgConnectionMs": 11.11,
+      "avgBatchMs": 13.57,
+      "avgMetricsMs": 1.78,
+      "p95MetricsMs": 3.73,
+      "successfulRequests": 90
+    },
+    {
+      "clients": 4,
+      "avgConnectionMs": 12.85,
+      "avgBatchMs": 19.08,
+      "avgMetricsMs": 1.73,
+      "p95MetricsMs": 3.09,
+      "successfulRequests": 90
+    },
+    {
+      "clients": 10,
+      "avgConnectionMs": 23.36,
+      "avgBatchMs": 33.73,
+      "avgMetricsMs": 1.33,
+      "p95MetricsMs": 2.25,
+      "successfulRequests": 90
+    },
+    {
+      "clients": 20,
+      "avgConnectionMs": 29.82,
+      "avgBatchMs": 44.17,
+      "avgMetricsMs": 1.5,
+      "p95MetricsMs": 2.34,
+      "successfulRequests": 90
+    },
+    {
+      "clients": 50,
+      "avgConnectionMs": 57.24,
+      "avgBatchMs": 86.07,
+      "avgMetricsMs": 2.78,
+      "p95MetricsMs": 8.94,
+      "successfulRequests": 90
+    }
+  ]
+}
