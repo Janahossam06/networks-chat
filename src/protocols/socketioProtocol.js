@@ -1,9 +1,18 @@
 const { Server } = require('socket.io');
 const { validateMessage } = require('./message');
+const {
+  addConnection, removeConnection, isUserOnline,
+  getOnlineUserIds, sendEventToUser, broadcastPresence,
+} = require('../connections');
+const { routeStoredMessage } = require('../messageRouter');
 
 // Protocol 1: Socket.IO. Same behaviour as the custom protocol, but the library
-// provides event names, ack callbacks, rooms and automatic reconnection.
-function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
+// provides event names, ack callbacks and automatic reconnection.
+//
+// Connections, presence and forwarding go through the SHARED modules
+// (connections.js and messageRouter.js), so users on this protocol and users on
+// the custom WebSocket see each other.
+function attachSocketIO(httpServer, { store, metrics }) {
   const inc = (name) => metrics && metrics.increment && metrics.increment(name);
   const io = new Server(httpServer, {
     cors: { origin: '*' },
@@ -11,28 +20,6 @@ function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
     pingInterval: 10000,     // heartbeat, like the ping/pong in the custom protocol
     pingTimeout: 5000,
   });
-
-  const room = (userId) => `user:${userId}`;           // one room per user = private routing target
-  const isOnline = (userId) => io.sockets.adapter.rooms.has(room(userId));
-
-  // Cross-protocol bridge: messages and delivery confirmations that come from the
-  // custom WebSocket side are forwarded here, so a Socket.IO user can chat with a WebSocket user.
-  // Pass bridge: false in the deps if the server does the cross-protocol routing itself.
-  if (bus && bridge) {
-    bus.on('stored', ({ origin, message }) => {
-      if (origin === 'io') return;                 // already delivered by this protocol
-      const targets = message.recipientType === 'group'
-        ? store.getGroupMembers(message.recipientId).filter((u) => u !== message.senderId)
-        : [message.recipientId];
-      for (const u of targets) {
-        if (isOnline(u)) { io.to(room(u)).emit('message', message); inc('messagesForwarded'); }
-      }
-    });
-    bus.on('delivered', ({ origin, message }) => {
-      if (origin === 'io') return;
-      io.to(room(message.senderId)).emit('delivered', { id: message.id });
-    });
-  }
 
   // Authentication happens during the handshake. The server decides who the user is.
   io.use((socket, next) => {
@@ -46,21 +33,23 @@ function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
 
   io.on('connection', (socket) => {
     const userId = socket.userId;
-    const wasOffline = !isOnline(userId);
-    socket.join(room(userId));
-    // Connections are counted by the server's connection manager, from this event.
-    if (bus) bus.emit('connected', { userId, protocol: 'io' });
+    const connectionId = `io-${socket.id}`;
+    const wasOffline = !isUserOnline(userId);
+
+    // The shared manager calls this to reach this socket (it also counts the connection).
+    // Event names and payloads are exactly what the Socket.IO client already listens for:
+    // 'message', 'delivered' ({ id }) and 'presence' ({ userId, status }).
+    const deliver = (payload, event) => { socket.emit(event, payload); return true; };
+    addConnection(connectionId, userId, deliver, 'io');
 
     // CONNECT equivalent: tell this client who is online, then send missed messages.
-    for (const r of io.sockets.adapter.rooms.keys()) {
-      if (r.startsWith('user:') && r !== room(userId)) {
-        socket.emit('presence', { userId: r.slice(5), status: 'online' });
-      }
+    for (const u of getOnlineUserIds()) {
+      if (u !== userId) deliver({ userId: u, status: 'online' }, 'presence');
     }
     try {
       socket.emit('sync', { messages: store.getMessagesSince(userId, Number(socket.handshake.auth.lastSeq) || 0) });
     } catch (e) { inc('errors'); }
-    if (wasOffline) socket.broadcast.emit('presence', { userId, status: 'online' });
+    if (wasOffline) broadcastPresence(userId, 'online');
 
     // MESSAGE: validate, check sender, store, ack, then forward.
     socket.on('message', (msg, ack) => {
@@ -86,28 +75,22 @@ function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
         reply({ ok: true, stage: 'stored', id: stored.id, seq: stored.seq, duplicate });
         if (duplicate) return inc('duplicatesDetected');               // a retry: do not forward again
 
-        const targets = stored.recipientType === 'group'
-          ? store.getGroupMembers(stored.recipientId).filter((u) => u !== userId)
-          : [stored.recipientId];
-        for (const u of targets) {
-          if (isOnline(u)) { io.to(room(u)).emit('message', stored); inc('messagesForwarded'); }
-        }
-        if (bus) bus.emit('stored', { origin: 'io', message: stored });   // let WebSocket users get it too
+        // The shared router is the single forwarding path (and counts messagesForwarded).
+        // If forwarding fails the message is still stored: recipients get it on their next sync.
+        try { routeStoredMessage(stored, store); }
+        catch (e) { inc('errors'); }
       } catch (e) {
         inc('errors');
         reply({ ok: false, reason: 'internal error: ' + e.message });
       }
     });
 
-    // Recipient confirms receipt -> tell the original sender (stage "delivered").
-    // Only the real recipient may confirm (the store checks userId).
+    // Recipient confirms receipt -> tell the original sender on ALL its devices,
+    // whichever protocol they use. Only the real recipient may confirm (the store checks userId).
     socket.on('delivered', ({ id } = {}) => {
       try {
         const m = store.markDelivered(id, userId);
-        if (m) {
-          io.to(room(m.senderId)).emit('delivered', { id: m.id });
-          if (bus) bus.emit('delivered', { origin: 'io', message: m });
-        }
+        if (m) sendEventToUser(m.senderId, 'delivered', { id: m.id });
         else inc('errors');
       } catch (e) { inc('errors'); }
     });
@@ -123,9 +106,10 @@ function attachSocketIO(httpServer, { store, metrics, bus, bridge = true }) {
       }
     });
 
+    // The shared manager counts the disconnection.
     socket.on('disconnect', () => {
-      if (bus) bus.emit('disconnected', { userId, protocol: 'io' });
-      if (!isOnline(userId)) io.emit('presence', { userId, status: 'offline' });
+      removeConnection(connectionId);
+      if (!isUserOnline(userId)) broadcastPresence(userId, 'offline');
     });
   });
 
