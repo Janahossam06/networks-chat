@@ -5,3 +5,9 @@ localhost,Custom WebSocket,2,0.64,1.27,0.71,1.45,3520,202
 localhost,Socket.IO,2,0.58,1.13,0.63,1.22,3938,189
 localhost,Custom WebSocket,3,0.36,0.48,0.39,0.54,3910,202
 localhost,Socket.IO,3,0.44,0.57,0.47,0.61,4085,189
+localhost,Custom WebSocket,1,1.17,3.25,1.30,3.56,1197,202
+localhost,Socket.IO,1,0.85,1.66,0.94,1.86,3265,189
+localhost,Custom WebSocket,2,0.55,1.01,0.61,1.16,3630,202
+localhost,Socket.IO,2,0.58,1.11,0.63,1.23,3744,189
+localhost,Custom WebSocket,3,0.40,0.68,0.43,0.75,3374,202
+localhost,Socket.IO,3,0.44,0.59,0.48,0.66,4145,189
