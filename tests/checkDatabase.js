@@ -1,6 +1,7 @@
 // tests/checkDatabase.js
 // Quick check that database.js connects and creates all tables.
-
+// Use a separate test database, so the real messaging_system.db is never touched
+require('./useTestDatabase');
 const db = require('../src/database/database');
 
 const tables = db

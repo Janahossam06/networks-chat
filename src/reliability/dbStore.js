@@ -7,16 +7,32 @@
 //   require('./protocols')(httpServer, { store, metrics });
 //
 // Contract (all ids are strings outside this file):
-//   saveMessage(m)              -> { stored, duplicate }
-//   markDelivered(id)           -> stored message (with senderId) or null
-//   getMessagesSince(user, seq) -> messages for that user with seq > lastSeq
-//   getGroupMembers(groupId)    -> ['1', '2', ...]
-//   verifyToken(token)          -> userId string, or null
-//   issueToken(userId)          -> token string (call after a successful login)
+//   saveMessage(m)                -> { stored, duplicate }   (throws on invalid recipient / non-member)
+//   markDelivered(id, userId)     -> stored message, or null if userId may not confirm it
+//   getMessagesSince(user, seq)   -> messages for that user with seq > lastSeq
+//   getGroupMembers(groupId)      -> ['1', '2', ...]
+//   verifyToken(token)            -> userId string, or null
+//   issueToken(userId)            -> token string (call after a successful login)
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
-const SECRET = process.env.TOKEN_SECRET || 'networks-chat-dev-secret';
+// Token secret: from TOKEN_SECRET if set, otherwise created ONCE and kept in a file that
+// is NOT on GitHub (.token_secret is in .gitignore). A new secret on every start would
+// log every phone out after a server restart.
+function loadSecret() {
+  if (process.env.TOKEN_SECRET) return process.env.TOKEN_SECRET;
+  const file = path.join(__dirname, '..', '..', '.token_secret');
+  try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (existing) return existing;
+  } catch (e) { /* not created yet */ }
+  const secret = crypto.randomBytes(32).toString('hex');
+  fs.writeFileSync(file, secret);
+  return secret;
+}
+const SECRET = loadSecret();
 
 class DbStore {
   constructor(db) {
@@ -36,9 +52,10 @@ class DbStore {
 
     this.findOwn = d.prepare(`SELECT ${COLS} ${FROM} WHERE m.sender_id = ? AND m.client_message_id = ?`);
     this.findByClientId = d.prepare(`SELECT ${COLS} ${FROM} WHERE m.client_message_id = ?`);
+    // created_at is left out on purpose: the database fills in the SERVER time (UTC).
     this.insert = d.prepare(`INSERT INTO messages
-  (client_message_id, sender_id, receiver_id, group_id, content)
-  VALUES (?, ?, ?, ?, ?)`);
+      (client_message_id, sender_id, receiver_id, group_id, content)
+      VALUES (?, ?, ?, ?, ?)`);
     this.since = d.prepare(`SELECT ${COLS} ${FROM}
       WHERE m.message_id > ? AND m.sender_id != ?
         AND (m.receiver_id = ? OR m.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?))
@@ -79,19 +96,25 @@ class DbStore {
     if (isGroup && !this.isMember.get(target, sender)) {
       throw new Error('sender is not a member of this group');
     }
+    if (!isGroup && !this.userExists.get(target)) {
+      throw new Error('recipient does not exist');
+    }
 
-    this.insert.run(
-      m.id, sender,
-      isGroup ? null : target,
-      isGroup ? target : null,
-      m.content,
-    );
+    this.insert.run(m.id, sender, isGroup ? null : target, isGroup ? target : null, m.content);
     return { stored: this.toApi(this.findOwn.get(sender, m.id)), duplicate: false };
   }
 
-  markDelivered(id) {
+  // Only the real recipient may confirm delivery:
+  //   private message -> the receiver; group message -> a member other than the sender.
+  markDelivered(id, userId) {
     const row = this.findByClientId.get(id);
     if (!row) return null;
+    const u = Number(userId);
+    const isGroup = row.group_id !== null && row.group_id !== undefined;
+    const allowed = isGroup
+      ? row.sender_id !== u && !!this.isMember.get(row.group_id, u)
+      : row.receiver_id === u;
+    if (!allowed) return null;
     this.markStmt.run(row.message_id);
     return this.toApi(this.findByClientId.get(id));
   }

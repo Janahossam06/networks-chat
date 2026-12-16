@@ -17,7 +17,8 @@
  *  Each run creates 4 new test users with unique names.
  * ============================================================================
  */
-
+// Use a separate test database, so the real messaging_system.db is never touched
+require('./useTestDatabase');
 const { registerUser } = require('../src/auth/authService');
 const { savePrivateMessage, getConversation, getMessagesSince } = require('../src/services/messageService');
 const {

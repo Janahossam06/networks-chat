@@ -1,0 +1,523 @@
+
+/* General page styling */
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f3f5f9;
+    color: #222;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+/* Login box */
+.login-container {
+    background-color: white;
+    width: 350px;
+    padding: 35px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+/* Heading */
+h1 {
+    text-align: center;
+    color: #253b80;
+    margin-bottom: 10px;
+}
+
+/* Subtitle */
+.subtitle {
+    text-align: center;
+    color: #777;
+    margin-bottom: 30px;
+}
+
+/* Input groups */
+.input-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+
+/* Login button */
+button {
+    width: 100%;
+    padding: 12px;
+    background-color: #253b80;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #1b2d63;
+}
+
+/* Register text */
+.register-text {
+    text-align: center;
+    margin-top: 25px;
+    color: #777;
+}
+
+a {
+    color: #253b80;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+
+
+/* CHAT PAGE */
+
+.chat-container {
+    display: flex;
+    width: 95%;
+    height: 85vh;
+    max-width: 1200px;
+    background-color: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+/* LEFT SIDEBAR */
+
+
+.sidebar {
+    width: 30%;
+    background-color: #f8f9fc;
+    border-right: 1px solid #ddd;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.sidebar h2 {
+    color: #253b80;
+}
+
+.sidebar input {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+/* CONTACTS */
+
+.contact {
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.contact h3 {
+    margin: 0 0 5px;
+}
+
+.contact p {
+    text-align: left;
+    margin: 0;
+    font-size: 13px;
+    color: #777;
+}
+
+.contact.active {
+    background-color: #e6ebfa;
+}
+
+/* CHAT AREA */
+
+.chat-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* CHAT HEADER */
+
+.chat-header {
+    padding: 15px 20px;
+    border-bottom: 1px solid #ddd;
+}
+
+.chat-header h2 {
+    margin: 0 0 5px;
+    color: #253b80;
+}
+
+.chat-header .chat-status {
+    text-align: left;
+    margin: 0;
+    font-size: 13px;
+    color: #777;
+}
+
+/* Online status */
+.chat-status.online {
+    color: #16a34a;
+}
+
+/* Offline status */
+.chat-status.offline {
+    color: #888;
+}
+
+/* Group chat status */
+.chat-status.group {
+    color: #777;
+}
+
+/* Contact online/offline indicators */
+.contact h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.contact.online h3::after,
+.contact.offline h3::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.contact.online h3::after {
+    background-color: #16a34a;
+}
+
+.contact.offline h3::after {
+    background-color: #999;
+}
+
+/* Message delivery status */
+.message-status {
+    display: block;
+    font-size: 11px;
+    margin-top: 5px;
+    text-align: right;
+    color: #dbeafe;
+}
+/* MESSAGES */
+
+.messages {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    overflow-y: auto;
+}
+
+.message {
+    padding: 12px 16px;
+    border-radius: 15px;
+    max-width: 65%;
+    width: fit-content;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+.received {
+    background: #edf0f7;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+}
+
+.sent {
+    background: #253b80;
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+}
+/* MESSAGE INPUT */
+
+.message-input {
+    display: flex;
+    gap: 10px;
+    padding: 15px;
+    border-top: 1px solid #ddd;
+}
+
+.message-input input {
+    flex: 1;
+}
+
+.message-input button {
+    width: 90px;
+}
+
+
+/* Make groups look like regular contacts */
+.group-item {
+    padding: 12px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.group-item h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.group-item p {
+    margin: 5px 0 0;
+    font-size: 12px;
+    color: #777;
+}
+
+.group-item:hover {
+    background-color: #f0f0f0;
+}
+
+.group-item.active {
+    background-color: #e6e6e6;
+}
+
+
+
+
+/* Monitoring Dashboard */
+
+.dashboard-container {
+    width: 90%;
+    max-width: 1200px;
+    margin: 40px auto;
+}
+
+.dashboard-header {
+    margin-bottom: 30px;
+}
+
+.dashboard-header h1 {
+    color: #222;
+    margin-bottom: 8px;
+}
+
+.dashboard-header p {
+    color: #777;
+}
+
+/* Statistics cards layout */
+.dashboard-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+/* Individual statistics card */
+.stat-card {
+    background-color: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.stat-card h3 {
+    color: #666;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+.stat-card p {
+    color: #2563eb;
+    font-size: 28px;
+    font-weight: bold;
+    margin: 0;
+}
+
+/* Responsive dashboard */
+@media (max-width: 768px) {
+    .dashboard-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* Connected Clients Section */
+
+.clients-section {
+    background-color: white;
+    margin-top: 30px;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.clients-section h2 {
+    color: #222;
+    margin-bottom: 20px;
+}
+
+/* Clients table */
+
+.clients-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.clients-table th,
+.clients-table td {
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.clients-table th {
+    color: #666;
+    font-size: 14px;
+    background-color: #f8fafc;
+}
+
+.clients-table td {
+    color: #333;
+    font-size: 14px;
+}
+
+/* Mobile table support */
+
+@media (max-width: 600px) {
+    .clients-section {
+        overflow-x: auto;
+    }
+
+    .clients-table {
+        min-width: 500px;
+    }
+}
+
+/* Message Delivery Latency Section */
+.latency-section {
+    background-color: white;
+    margin-top: 30px;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.latency-section h2 {
+    color: #222;
+    margin-bottom: 10px;
+}
+
+.latency-section p {
+    color: #777;
+    margin-bottom: 20px;
+}
+
+#latencyChart {
+    width: 100%;
+    min-height: 250px;
+}
+
+.latency-scale {
+    color: #777;
+    font-size: 13px;
+    text-align: right;
+    margin-top: 5px;
+}
+
+
+/* Responsive Chat Interface */
+
+@media (max-width: 768px) {
+
+    .chat-container {
+        width: 98%;
+        height: 90vh;
+    }
+
+    .sidebar {
+        width: 35%;
+        padding: 12px;
+    }
+
+    .messages {
+        padding: 12px;
+    }
+
+    .message {
+        max-width: 85%;
+    }
+
+    .chat-header {
+        padding: 12px;
+    }
+
+    .message-input {
+        padding: 10px;
+    }
+}
+
+
+/* Mobile Chat Layout */
+@media (max-width: 480px) {
+
+    .chat-container {
+        width: 100%;
+        height: 100vh;
+        border-radius: 0;
+    }
+
+    .sidebar {
+        width: 32%;
+        padding: 8px;
+    }
+
+    .sidebar h2 {
+        font-size: 17px;
+    }
+
+    .contact,
+    .group-item {
+        padding: 8px;
+    }
+
+    .contact h3,
+    .group-item h3 {
+        font-size: 13px;
+    }
+
+    .contact p,
+    .group-item p {
+        font-size: 11px;
+    }
+
+    .message {
+        max-width: 90%;
+        font-size: 13px;
+    }
+
+    .message-input button {
+        width: 70px;
+    }
+}

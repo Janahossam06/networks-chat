@@ -16,7 +16,8 @@
  *  Each run creates 3 new test users with unique names.
  * ============================================================================
  */
-
+// Use a separate test database, so the real messaging_system.db is never touched
+require('./useTestDatabase');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { registerUser } = require('../src/auth/authService');

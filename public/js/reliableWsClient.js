@@ -28,7 +28,7 @@ class ReliableWsClient {
       if (this.closed) return;
       // Exponential backoff + random jitter so many phones don't reconnect together.
       const delay = Math.min(1000 * 2 ** this.retry++, 15000) + Math.random() * 300;
-      setTimeout(() => this.connect(), delay);
+      this.reconnectTimer = setTimeout(() => this.connect(), delay);
     };
   }
 
@@ -48,6 +48,7 @@ class ReliableWsClient {
   }
 
   transmit(id) {
+    if (this.closed) return;
     const p = this.pending.get(id);
     if (!p) return;
     clearTimeout(p.timer);
@@ -92,7 +93,13 @@ class ReliableWsClient {
     }
   }
 
-  close() { this.closed = true; this.ws.close(); }
+  close() {
+  this.closed = true;
+  clearTimeout(this.reconnectTimer);
+  for (const p of this.pending.values()) clearTimeout(p.timer);
+  this.pending.clear();
+  this.ws.close();
+}
 }
 
 if (typeof module !== 'undefined') module.exports = ReliableWsClient;

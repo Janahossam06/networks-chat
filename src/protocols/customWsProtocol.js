@@ -1,12 +1,21 @@
 const { WebSocketServer } = require('ws');
+const { randomUUID } = require('crypto');
 const { validateMessage } = require('./message');
+const {
+  addConnection, removeConnection, isUserOnline,
+  getOnlineUserIds, sendEventToUser, broadcastPresence,
+} = require('../connections');
+const { routeStoredMessage } = require('../messageRouter');
 
 // Custom protocol over raw WebSocket at /ws. Every frame is JSON:
 //   { op: 'CONNECT' | 'MESSAGE' | 'ACK' | 'SYNC' | 'ERROR' | 'PRESENCE', ... }
+//
+// Connections, presence and forwarding go through the SHARED modules
+// (connections.js and messageRouter.js), so users on this protocol and users on
+// Socket.IO see each other. This file only translates between events and its own frames.
 function attachCustomWs(httpServer, { store, metrics }) {
   const inc = (name) => metrics && metrics.increment && metrics.increment(name);
   const wss = new WebSocketServer({ noServer: true });
-  const clients = new Map(); // userId -> Set of sockets (one user may have several devices)
 
   // Only take upgrade requests for /ws; Socket.IO handles /socket.io itself.
   httpServer.on('upgrade', (req, socket, head) => {
@@ -16,51 +25,53 @@ function attachCustomWs(httpServer, { store, metrics }) {
 
   const send = (ws, frame) => { if (ws.readyState === 1) ws.send(JSON.stringify(frame)); };
 
-  // Returns how many of the user's sockets received the frame (0 = offline).
-  const sendToUser = (userId, frame) => {
-    let n = 0;
-    for (const ws of clients.get(userId) || []) { send(ws, frame); n++; }
-    return n;
-  };
-
-  const broadcastPresence = (userId, status) => {
-    for (const [other, set] of clients) {
-      if (other === userId) continue;
-      for (const ws of set) send(ws, { op: 'PRESENCE', userId, status });
-    }
-  };
-
-  const recipientsOf = (msg) =>
-    msg.recipientType === 'group'
-      ? store.getGroupMembers(msg.recipientId).filter((u) => u !== msg.senderId)
-      : [msg.recipientId];
+  // Shared event -> custom frame. Returns null for events this protocol does not know.
+  function toFrame(event, payload) {
+    if (event === 'message')   return { op: 'MESSAGE', message: payload };
+    if (event === 'delivered') return { op: 'ACK', stage: 'delivered', id: payload.id };
+    if (event === 'presence')  return { op: 'PRESENCE', userId: payload.userId, status: payload.status };
+    return null;
+  }
 
   wss.on('connection', (ws) => {
     ws.userId = null;
+    ws.connectionId = null;
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
 
-    ws.on('message', (raw) => {
+    const handle = (raw) => {
       let f;
       try { f = JSON.parse(raw); }
       catch { inc('errors'); return send(ws, { op: 'ERROR', reason: 'invalid JSON' }); }
+      if (!f || typeof f !== 'object') { inc('errors'); return send(ws, { op: 'ERROR', reason: 'invalid frame' }); }
 
       // CONNECT: authenticate, register the socket, then sync what was missed.
       if (f.op === 'CONNECT') {
+        // One socket = one identity: a repeated CONNECT is refused, never registered twice.
+        if (ws.userId) { inc('errors'); return send(ws, { op: 'ERROR', reason: 'already connected' }); }
         const userId = store.verifyToken(f.token);
         if (!userId) {
           inc('errors');
           send(ws, { op: 'ERROR', reason: 'authentication failed' });
           return ws.close(4001, 'auth failed');
         }
+        const wasOffline = !isUserOnline(userId);
         ws.userId = userId;
-        if (!clients.has(userId)) clients.set(userId, new Set());
-        const wasOffline = clients.get(userId).size === 0;
-        clients.get(userId).add(ws);
-        inc('connections');
+        ws.connectionId = `ws-${randomUUID()}`;
+        // The shared manager calls this to reach this socket (it also counts the connection).
+        const deliver = (payload, event) => {
+          const frame = toFrame(event, payload);
+          if (!frame || ws.readyState !== 1) return false;
+          ws.send(JSON.stringify(frame));
+          return true;
+        };
+        addConnection(ws.connectionId, userId, deliver, 'ws');
+
         send(ws, { op: 'ACK', stage: 'connected', userId });
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(userId, f.lastSeq || 0) });
-        for (const u of clients.keys()) if (u !== userId) send(ws, { op: 'PRESENCE', userId: u, status: 'online' });
+        for (const u of getOnlineUserIds()) {
+          if (u !== userId) send(ws, { op: 'PRESENCE', userId: u, status: 'online' });
+        }
         if (wasOffline) broadcastPresence(userId, 'online');
         return;
       }
@@ -77,32 +88,52 @@ function attachCustomWs(httpServer, { store, metrics }) {
           return send(ws, { op: 'ERROR', reason: 'senderId does not match authenticated user', id: msg.id });
         }
         inc('messagesReceived');
-        const { stored, duplicate } = store.saveMessage(msg);          // store BEFORE acknowledging
+
+        // The database can reject a message (unknown user, not a group member...).
+        // That must produce an error reply, never a crash.
+        let result;
+        try { result = store.saveMessage(msg); }       // store BEFORE acknowledging
+        catch (e) {
+          inc('errors');
+          return send(ws, { op: 'ERROR', reason: e.message, id: msg.id });
+        }
+        const { stored, duplicate } = result;
         send(ws, { op: 'ACK', stage: 'stored', id: stored.id, seq: stored.seq, duplicate });
         if (duplicate) return inc('duplicatesDetected');               // a retry: do not forward again
-        for (const u of recipientsOf(stored)) {
-          if (sendToUser(u, { op: 'MESSAGE', message: stored })) inc('messagesForwarded');
-        }
+
+        // The shared router is the single forwarding path (and counts messagesForwarded).
+        // If forwarding fails the message is still stored: recipients get it on their next sync.
+        try { routeStoredMessage(stored, store); }
+        catch (e) { inc('errors'); }
       }
       else if (f.op === 'ACK' && f.stage === 'delivered') {
-        const m = store.markDelivered(f.id);
-        if (m) sendToUser(m.senderId, { op: 'ACK', stage: 'delivered', id: m.id });
+        // Only the real recipient may confirm delivery (the store checks ws.userId).
+        const m = store.markDelivered(f.id, ws.userId);
+        // The sender is told on ALL its devices, whichever protocol they use.
+        if (m) sendEventToUser(m.senderId, 'delivered', { id: m.id });
+        else inc('errors');
       }
       else if (f.op === 'SYNC') {
         send(ws, { op: 'SYNC', messages: store.getMessagesSince(ws.userId, f.lastSeq || 0) });
       }
       else { inc('errors'); send(ws, { op: 'ERROR', reason: `unknown op ${f.op}` }); }
+    };
+
+    // Safety net: any unexpected error answers this one client and never reaches the process.
+    ws.on('message', (raw) => {
+      try { handle(raw); }
+      catch (e) {
+        inc('errors');
+        send(ws, { op: 'ERROR', reason: 'internal error: ' + e.message });
+      }
     });
 
     // A closed or crashed socket removes only itself; other users are untouched.
+    // The shared manager counts the disconnection.
     ws.on('close', () => {
       if (!ws.userId) return;
-      inc('disconnections');
-      const set = clients.get(ws.userId);
-      if (set) {
-        set.delete(ws);
-        if (set.size === 0) { clients.delete(ws.userId); broadcastPresence(ws.userId, 'offline'); }
-      }
+      removeConnection(ws.connectionId);
+      if (!isUserOnline(ws.userId)) broadcastPresence(ws.userId, 'offline');
     });
     ws.on('error', () => inc('errors'));
   });

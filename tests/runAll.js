@@ -11,7 +11,8 @@
  *  Exit code 0 = everything passed, 1 = something failed.
  * ============================================================================
  */
-
+// Use a separate test database, so the real messaging_system.db is never touched
+require('./useTestDatabase');
 const path = require('path');
 const { spawnSync } = require('child_process');
 

@@ -1,6 +1,7 @@
 // tests/checkAuth.js
 // Tries every registration/login situation and prints PASS or FAIL for each.
-
+// Use a separate test database, so the real messaging_system.db is never touched
+require('./useTestDatabase');
 const db = require('../src/database/database');
 const { registerUser, loginUser, getUserById, getAllUsers } = require('../src/auth/authService');
 
