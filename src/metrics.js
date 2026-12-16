@@ -20,6 +20,22 @@ const counters = {
 // Store timestamps of recently received messages.
 let recentMessages = [];
 
+// Recent client-reported delivery acknowledgment round-trip times (ms).
+const MAX_DELIVERY_ACK_SAMPLES = 100;
+const deliveryAckTimes = [];
+
+function recordDeliveryAckTime(time) {
+    if (typeof time !== "number" || !Number.isFinite(time) ||
+        time < 0 || time > Number.MAX_SAFE_INTEGER) {
+        return false;
+    }
+    deliveryAckTimes.push(time);
+    if (deliveryAckTimes.length > MAX_DELIVERY_ACK_SAMPLES) {
+        deliveryAckTimes.shift();
+    }
+    return true;
+}
+
 function recordConnection() {
     counters.totalConnections++;
 }
@@ -92,6 +108,12 @@ function getMetrics() {
 
         connectedClients: getAllConnections(),
 
+        deliveryAckTimes: [...deliveryAckTimes],
+        averageDeliveryAckTime: deliveryAckTimes.length
+            ? Number((deliveryAckTimes.reduce((sum, time) => sum + time, 0) /
+                deliveryAckTimes.length).toFixed(2))
+            : null,
+
         timestamp: new Date().toISOString()
     };
 }
@@ -135,6 +157,7 @@ module.exports = {
     recordMessageForwarded,
     recordError,
     recordDuplicate,
+    recordDeliveryAckTime,
     getMetrics,
     increment
 };
