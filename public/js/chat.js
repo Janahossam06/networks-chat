@@ -45,8 +45,8 @@ loadPrivateHistory(userId);
 
 
 // Function to open a group conversation
-async function openGroupChat(groupName, clickedGroup, groupId) {
 
+async function openGroupChat(groupName, clickedGroup, groupId) {
     currentContact = groupName;
     currentContactId = null;
     currentGroupId = groupId;
@@ -56,93 +56,71 @@ async function openGroupChat(groupName, clickedGroup, groupId) {
     document.getElementById("chatStatus").textContent = "Group Chat";
 
     const messagesArea = document.getElementById("messages");
-    const groupMembersElement = document.getElementById("groupMembers");
+    const groupMembersElement =
+        document.getElementById("groupMembers");
 
     messagesArea.innerHTML = "";
+    displayedMessageIds.clear();
     groupMembersElement.textContent = "";
 
-    // Highlight the selected group
-    document.querySelectorAll(".contact, .group-item").forEach(item => {
-        item.classList.remove("active");
-    });
+    document.querySelectorAll(".contact, .group-item")
+        .forEach(item => item.classList.remove("active"));
 
     clickedGroup.classList.add("active");
 
-    const token = sessionStorage.getItem("authToken");
-
-    // Load group members first
-    let memberNames = {};
+    const headers = {
+        Authorization: "Bearer " + authToken
+    };
 
     try {
-        const response = await fetch(`/api/groups/${groupId}/members`, {
-            headers: {
-                Authorization: "Bearer " + token
-            }
-        });
+        const [membersResponse, messagesResponse] =
+            await Promise.all([
+                fetch(`/api/groups/${groupId}/members`, {
+                    headers
+                }),
+                fetch(`/api/groups/${groupId}/messages`, {
+                    headers
+                })
+            ]);
 
-        const data = await response.json();
+        const membersData = await membersResponse.json();
+        const messagesData = await messagesResponse.json();
 
-        if (response.ok && data.success) {
-            console.log("Group members:", data.members);
+        if (
+            currentChatType !== "group" ||
+            String(currentGroupId) !== String(groupId)
+        ) return;
 
-            data.members.forEach(member => {
-                memberNames[String(member.userId)] = member.username;
+        if (membersData.success) {
+            groupMembersElement.textContent =
+                membersData.members
+                    .map(member => member.username)
+                    .join(", ");
+        }
+
+        if (messagesData.success) {
+            messagesArea.innerHTML = "";
+            displayedMessageIds.clear();
+
+            messagesData.messages.forEach(message => {
+                renderChatMessage({
+                    id: message.clientMessageId ||
+                        `db-${message.messageId}`,
+                    senderId: String(message.senderId),
+                    recipientId: String(groupId),
+                    recipientType: "group",
+                    content: message.content,
+                    senderName: message.senderName
+                });
             });
 
-            groupMembersElement.textContent =
-                data.members.map(member => member.username).join(", ");
+            outgoingMessages.forEach(message => {
+                renderChatMessage(message, message.status);
+            });
         }
 
     } catch (error) {
-        console.error("Error loading group members:", error);
-    }
-
-    // Load group messages
-    try {
-        const response = await fetch(`/api/groups/${groupId}/messages`, {
-            headers: {
-                Authorization: "Bearer " + token
-            }
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-            console.error("Could not load group messages:", data);
-            return;
-        }
-
-        console.log("Group messages:", data.messages);
-
-        data.messages.forEach(message => {
-
-            const messageElement = document.createElement("div");
-
-            messageElement.className =
-                "message " +
-                (String(message.senderId) === String(currentUserId)
-                    ? "sent"
-                    : "received");
-
-            const senderName = document.createElement("small");
-            senderName.textContent =
-                message.senderName ||
-                memberNames[String(message.senderId)] ||
-                "User";
-
-            const messageText = document.createElement("div");
-            messageText.textContent = message.content;
-
-            messageElement.appendChild(senderName);
-            messageElement.appendChild(messageText);
-
-            messagesArea.appendChild(messageElement);
-        });
-
-        messagesArea.scrollTop = messagesArea.scrollHeight;
-
-    } catch (error) {
-        console.error("Error loading group messages:", error);
+        console.error("Error loading group chat:", error);
     }
 }
 
@@ -228,322 +206,233 @@ async function recordDeliveryAck(messageId) {
 }
 
 
-if (selectedProtocol === "socketio" && authToken) {
-    socket = io({
-        auth: {
-            token: authToken
-        }
-    });
 
-    socket.on("connect", () => {
-        console.log("Connected using Socket.IO:", socket.id);
-    });
+const presenceStates = new Map();
+const displayedMessageIds = new Set();
+const outgoingMessages = new Map();
 
-    socket.on("connect_error", (error) => {
-        console.error("Socket.IO connection error:", error.message);
-    });
+let reliableClient = null;
 
-    socket.on("disconnect", (reason) => {
-        console.log("Socket.IO disconnected:", reason);
-    });
+// Find a contact and update its last-message preview.
+function updatePreview(userId, content) {
+    const contact = document.querySelector(
+        `.contact[data-user-id="${userId}"] .last-message`
+    );
 
-
-socket.on("message", (message) => {
-    console.log("New message received:", message);
-
-    // Ignore messages sent by the current user
-    if (String(message.senderId) === String(currentUserId)) {
-        return;
+    if (contact) {
+        contact.textContent = content;
     }
-
-    // Check whether this message belongs to the open private chat
-    const isPrivateMessage =
-        currentChatType === "user" &&
-        message.recipientType === "user" &&
-        String(message.senderId) === String(currentContactId);
-
-    // Check whether this message belongs to the open group chat
-    const isGroupMessage =
-        currentChatType === "group" &&
-        message.recipientType === "group" &&
-        String(message.recipientId) === String(currentGroupId);
-
-    // Display the message if its conversation is currently open
-    if (isPrivateMessage || isGroupMessage) {
-        const messagesArea = document.getElementById("messages");
-
-        const messageElement = document.createElement("div");
-        messageElement.classList.add("message", "received");
-
-        // Show sender name for group messages
-        if (isGroupMessage) {
-            const senderName = document.createElement("small");
-            senderName.textContent = message.senderName || "User";
-            messageElement.appendChild(senderName);
-        }
-
-        const messageText = document.createElement("div");
-        messageText.textContent = message.content;
-        messageElement.appendChild(messageText);
-
-        messagesArea.appendChild(messageElement);
-        messagesArea.scrollTop = messagesArea.scrollHeight;
-    }
-
-    // Confirm delivery to the server
-    socket.emit("delivered", {
-        id: message.id
-    });
-});
-
-socket.on("delivered", (data) => {
-    console.log("Message delivery confirmed:", data.id);
-
-    recordDeliveryAck(data.id);
-});
-
 }
 
+// Handle presence for both protocols.
+function handlePresence(userId, status) {
+    userId = String(userId);
+    presenceStates.set(userId, status);
 
-// Connect using Custom WebSocket
-if (selectedProtocol === "websocket" && authToken) {
+    const contact = document.querySelector(
+        `.contact[data-user-id="${userId}"]`
+    );
 
-    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-
-    customWs = new WebSocket(`${protocol}//${location.host}/ws`);
-
-    customWs.onopen = () => {
-        console.log("Custom WebSocket transport connected.");
-
-        customWs.send(JSON.stringify({
-            op: "CONNECT",
-            token: authToken,
-            lastSeq: 0
-        }));
-    };
-
-    
-customWs.onmessage = (event) => {
-    const frame = JSON.parse(event.data);
-
-    console.log("Custom WebSocket received:", frame);
-
-    if (frame.op === "ACK" && frame.stage === "connected") {
-        console.log("Authenticated using Custom WebSocket:", frame.userId);
+    if (contact) {
+        contact.classList.remove("online", "offline");
+        contact.classList.add(status);
     }
 
-    else if (frame.op === "SYNC") {
-        console.log("Custom WebSocket sync received:", frame.messages);
+    if (
+        currentChatType === "user" &&
+        String(currentContactId) === userId
+    ) {
+        const header = document.getElementById("chatStatus");
+        header.textContent =
+            status === "online" ? "Online" : "Offline";
+        header.className = "chat-status " + status;
+    }
+}
+
+// Check whether a message belongs to the open conversation.
+function belongsToCurrentChat(message) {
+    if (message.recipientType === "group") {
+        return currentChatType === "group" &&
+            String(currentGroupId) ===
+            String(message.recipientId);
     }
 
-    else if (frame.op === "MESSAGE") {
-        const message = frame.message;
+    const partnerId =
+        String(message.senderId) === String(currentUserId)
+            ? message.recipientId
+            : message.senderId;
 
-        console.log("Custom WebSocket message received:", message);
+    return currentChatType === "user" &&
+        String(currentContactId) === String(partnerId);
+}
 
-        // Check whether this is for the currently open private chat
-        const isPrivateMessage =
-            currentChatType === "user" &&
-            message.recipientType === "user" &&
-            String(message.senderId) === String(currentContactId);
+// Display messages without creating duplicate bubbles.
+function renderChatMessage(message, status) {
+    if (!belongsToCurrentChat(message)) return;
 
-        // Check whether this is for the currently open group chat
-        const isGroupMessage =
-            currentChatType === "group" &&
-            message.recipientType === "group" &&
-            String(message.recipientId) === String(currentGroupId);
+    const key = String(message.senderId) + ":" + message.id;
 
-        // Display the message if its conversation is currently open
-        if (isPrivateMessage || isGroupMessage) {
-            const messagesArea = document.getElementById("messages");
+    if (displayedMessageIds.has(key)) return;
+    displayedMessageIds.add(key);
 
-            const messageElement = document.createElement("div");
-            messageElement.classList.add("message", "received");
+    const messagesArea = document.getElementById("messages");
+    const element = document.createElement("div");
 
-            // Show sender name for group messages
-            if (isGroupMessage) {
-                const senderName = document.createElement("small");
-                senderName.textContent = message.senderName || "User";
-                messageElement.appendChild(senderName);
-            }
+    const isMine =
+        String(message.senderId) === String(currentUserId);
 
-            const messageText = document.createElement("div");
-            messageText.textContent = message.content;
-            messageElement.appendChild(messageText);
+    element.className = "message " +
+        (isMine ? "sent" : "received");
 
-            messagesArea.appendChild(messageElement);
-            messagesArea.scrollTop = messagesArea.scrollHeight;
-        }
+    element.dataset.messageId = message.id;
 
-        // Confirm delivery to the server
-        customWs.send(JSON.stringify({
-            op: "ACK",
-            stage: "delivered",
-            id: message.id
-        }));
-    }
-
-    else if (frame.op === "ACK" && frame.stage === "stored") {
-        console.log("Custom WebSocket message saved:", frame);
-
-        const savedMessage = pendingCustomMessages.get(frame.id);
-
-        if (savedMessage) {
-            displaySentMessage(savedMessage.content);
-            pendingCustomMessages.delete(frame.id);
-
-            const input = document.getElementById("messageInput");
-            input.value = "";
-        } else {
-            console.warn("No pending message found for ACK:", frame.id);
-        }
-    }
-
-    else if (frame.op === "ACK" && frame.stage === "delivered") {
-        console.log("Custom WebSocket delivery confirmed:", frame.id);
-        recordDeliveryAck(frame.id);
-    }
-
-    else if (frame.op === "ERROR") {
-        console.error("Custom WebSocket server error:", frame.reason);
-    }
-
-    else if (frame.op === "PRESENCE") {
-        console.log("Custom WebSocket presence:", frame.userId, frame.status);
-
-        const contact = document.querySelector(
-            `.contact[data-user-id="${frame.userId}"]`
+    if (message.recipientType === "group") {
+        const name = document.createElement("small");
+        const user = availableUsers.find(
+            u => String(u.userId) === String(message.senderId)
         );
 
-        if (contact) {
-            contact.classList.remove("online", "offline");
-            contact.classList.add(frame.status);
-        }
+        name.textContent = isMine
+            ? "You"
+            : user?.username || message.senderName || "User";
+
+        element.appendChild(name);
     }
-};
 
+    const content = document.createElement("div");
+    content.textContent = message.content;
+    content.style.whiteSpace = "pre-wrap";
 
-    customWs.onerror = (error) => {
-        console.error("Custom WebSocket error:", error);
-    };
+    element.appendChild(content);
 
-    customWs.onclose = (event) => {
-        console.log("Custom WebSocket closed:", event.code, event.reason);
-    };
+    if (isMine && status) {
+        const statusElement = document.createElement("small");
+        statusElement.className = "message-status";
+        statusElement.textContent = status;
+        element.appendChild(statusElement);
+    }
+
+    messagesArea.appendChild(element);
+    messagesArea.scrollTop = messagesArea.scrollHeight;
 }
 
-
-
-
-
-
-
-function sendMessage() {
-    const input = document.getElementById("messageInput");
-    const text = input.value.trim();
-
-    // Do not send empty messages
-    if (text === "") {
-        return;
+// Handle both real-time and synchronized messages.
+function handleIncomingMessage(message) {
+    if (message.recipientType === "user") {
+        updatePreview(message.senderId, message.content);
     }
 
-    // Check whether a private chat or group chat is selected
-    const isPrivateChat =
-        currentChatType === "user" && currentContactId;
+    renderChatMessage(message);
+}
 
-    const isGroupChat =
-        currentChatType === "group" && currentGroupId;
+// Update acknowledgement status.
+function handleMessageStatus(id, status) {
+    const message = outgoingMessages.get(id);
 
-    if (!isPrivateChat && !isGroupChat) {
+    if (message) {
+        if (message.status !== "Delivered") {
+            message.status =
+                status.charAt(0).toUpperCase() +
+                status.slice(1);
+        }
+    }
+
+    document.querySelectorAll(".message.sent").forEach(element => {
+        if (element.dataset.messageId === id) {
+            const label = element.querySelector(".message-status");
+
+            if (label && label.textContent !== "Delivered") {
+                label.textContent =
+                    status.charAt(0).toUpperCase() +
+                    status.slice(1);
+            }
+        }
+    });
+
+    if (status === "delivered") {
+        recordDeliveryAck(id);
+    }
+
+    if (status === "failed") {
+        pendingDeliveryTimes.delete(id);
+    }
+}
+
+// Initialize ONE reliable messaging client.
+if (authToken && currentUserId) {
+    const options = {
+        token: authToken,
+        userId: String(currentUserId),
+        onMessage: handleIncomingMessage,
+        onStatus: handleMessageStatus,
+        onPresence: handlePresence
+    };
+
+    if (selectedProtocol === "socketio") {
+        reliableClient = new ReliableSocketIOClient({
+            ...options,
+            url: location.origin
+        });
+    } else if (selectedProtocol === "websocket") {
+        const protocol =
+            location.protocol === "https:" ? "wss:" : "ws:";
+
+        reliableClient = new ReliableWsClient({
+            ...options,
+            url: `${protocol}//${location.host}/ws`
+        });
+    }
+}
+
+// Send through the reliable client.
+function sendMessage() {
+    const input = document.getElementById("messageInput");
+    const text = input.value;
+
+    if (!text.trim()) return;
+
+    const recipientId = currentChatType === "group"
+        ? currentGroupId
+        : currentContactId;
+
+    if (!recipientId) {
         alert("Please select a contact or group first.");
         return;
     }
 
-    // Create the message in the format expected by the backend
-    const message = {
-        id: crypto.randomUUID(),
-        senderId: String(currentUserId),
-        recipientId: String(
-            isGroupChat ? currentGroupId : currentContactId
-        ),
-        recipientType: isGroupChat ? "group" : "user",
-        content: text,
-        timestamp: new Date().toISOString()
-    };
-    // Start measuring delivery ACK time.
-pendingDeliveryTimes.set(message.id, performance.now());
-
-    // Socket.IO sending
-    if (selectedProtocol === "socketio") {
-
-        if (!socket || !socket.connected) {
-            alert("Socket.IO is not connected. Please try again.");
-            return;
-        }
-
-        socket.emit("message", message, (ack) => {
-            if (!ack || !ack.ok) {
-                console.error("Message was not saved:", ack);
-                alert("Message could not be sent.");
-                return;
-            }
-
-            console.log("Message saved successfully:", ack);
-            displaySentMessage(text);
-            input.value = "";
-        });
-
+    if (!reliableClient) {
+        alert("Messaging client is unavailable.");
+        return;
     }
 
-    // Custom WebSocket sending
-    else if (selectedProtocol === "websocket") {
+    const startTime = performance.now();
 
-        if (!customWs || customWs.readyState !== WebSocket.OPEN) {
-            alert("Custom WebSocket is not connected. Please try again.");
-            return;
-        }
-
-        pendingCustomMessages.set(message.id, message);
-
-        customWs.send(JSON.stringify({
-            op: "MESSAGE",
-            message: message
-        }));
-
-        console.log("Message sent through Custom WebSocket:", message);
-    }
-}
-
-// Display a successfully saved sent message
-function displaySentMessage(text) {
-    const messagesArea = document.getElementById("messages");
-
-    const messageElement = document.createElement("div");
-    messageElement.className = "message sent";
-
-    const messageText = document.createElement("div");
-    messageText.textContent = text;
-
-    const statusElement = document.createElement("small");
-    statusElement.classList.add("message-status");
-    statusElement.textContent = "Sent";
-
-    messageElement.appendChild(messageText);
-    messageElement.appendChild(statusElement);
-
-    messagesArea.appendChild(messageElement);
-    messagesArea.scrollTop = messagesArea.scrollHeight;
-
-    // Update the contact's last-message preview
-    const preview = document.querySelector(
-        ".contact.active .last-message"
+    const id = reliableClient.sendChat(
+        String(recipientId),
+        text,
+        currentChatType
     );
 
-    if (preview) {
-        preview.textContent = text;
-    }
-}
+    const message = {
+        id: id,
+        senderId: String(currentUserId),
+        recipientId: String(recipientId),
+        recipientType: currentChatType,
+        content: text,
+        status: "Sending"
+    };
 
+    outgoingMessages.set(id, message);
+    pendingDeliveryTimes.set(id, startTime);
+
+    renderChatMessage(message, "Sending");
+
+    if (currentChatType === "user") {
+        updatePreview(recipientId, text);
+    }
+
+    input.value = "";
+}
 
 
 function handleKeyPress(event) {
@@ -607,6 +496,20 @@ async function loadContacts() {
 contactsList.innerHTML = "";
 
 availableUsers = data.users;
+const chatsResponse = await fetch("/api/chats", {
+    headers: {
+        Authorization: "Bearer " + token
+    }
+});
+
+const chatsData = await chatsResponse.json();
+
+const lastMessages = new Map(
+    (chatsData.chats || []).map(chat => [
+        String(chat.partnerId),
+        chat.lastMessage?.content
+    ])
+);
 
 data.users.forEach(user => {
 
@@ -614,15 +517,18 @@ data.users.forEach(user => {
             contactElement.className = "contact";
 
             contactElement.dataset.userId = String(user.userId);
-contactElement.classList.add("offline");
+contactElement.classList.add(
+    presenceStates.get(String(user.userId)) || "offline"
+);
 
             const nameElement = document.createElement("h3");
             nameElement.textContent = user.username;
 
             const lastMessage = document.createElement("p");
             lastMessage.className = "last-message";
-            lastMessage.textContent = "No messages yet";
-
+lastMessage.textContent =
+    lastMessages.get(String(user.userId)) ||
+    "No messages yet";
             contactElement.appendChild(nameElement);
             contactElement.appendChild(lastMessage);
 
@@ -696,49 +602,62 @@ async function loadGroups() {
 loadGroups();
 
 // Load private conversation history from the backend
-async function loadPrivateHistory(userId) {
 
+async function loadPrivateHistory(userId) {
     const token = sessionStorage.getItem("authToken");
     const messagesArea = document.getElementById("messages");
 
     try {
-        const response = await fetch(`/api/chats/${userId}/messages`, {
-            headers: {
-                Authorization: "Bearer " + token
+        const response = await fetch(
+            `/api/chats/${userId}/messages`,
+            {
+                headers: {
+                    Authorization: "Bearer " + token
+                }
             }
-        });
+        );
 
         const data = await response.json();
 
-        if (!response.ok || !data.success) {
-            console.error("Could not load conversation history:", data.message);
-            return;
+        if (!response.ok || !data.success) return;
+
+        // Do not overwrite a different conversation.
+        if (
+            currentChatType !== "user" ||
+            String(currentContactId) !== String(userId)
+        ) return;
+
+        messagesArea.innerHTML = "";
+        displayedMessageIds.clear();
+
+        data.messages.forEach(message => {
+            renderChatMessage({
+                id: message.clientMessageId ||
+                    `db-${message.messageId}`,
+                senderId: String(message.senderId),
+                recipientId: String(message.receiverId),
+                recipientType: "user",
+                content: message.content
+            });
+        });
+
+        // Preserve outgoing messages still awaiting confirmation.
+        outgoingMessages.forEach(message => {
+            renderChatMessage(message, message.status);
+        });
+
+        if (data.messages.length > 0) {
+            updatePreview(
+                userId,
+                data.messages[data.messages.length - 1].content
+            );
         }
-        console.log("Messages returned by backend:", data.messages);
-console.log("Number of saved messages:", data.messages.length);
 
-       // Clear the chat window
-messagesArea.innerHTML = "";
-
-// Display messages from the database
-data.messages.forEach(message => {
-
-    const messageElement = document.createElement("div");
-
-    messageElement.className =
-        "message " + (String(message.senderId) === String(currentUserId) ? "sent" : "received");
-
-    messageElement.textContent = message.content;
-
-    messagesArea.appendChild(messageElement);
-});
-
-// Scroll to the latest message
-messagesArea.scrollTop = messagesArea.scrollHeight;
     } catch (error) {
-        console.error("Error loading conversation history:", error);
+        console.error("Error loading history:", error);
     }
 }
+
 // Show the group creation form
 function showCreateGroupForm() {
 
