@@ -43,6 +43,7 @@ chatStatus.className = "chat-status " + status;
 loadPrivateHistory(userId);
 }
 
+
 // Function to open a group conversation
 async function openGroupChat(groupName, clickedGroup, groupId) {
 
@@ -69,8 +70,35 @@ async function openGroupChat(groupName, clickedGroup, groupId) {
 
     const token = sessionStorage.getItem("authToken");
 
+    // Load group members first
+    let memberNames = {};
+
     try {
-        // Load group messages
+        const response = await fetch(`/api/groups/${groupId}/members`, {
+            headers: {
+                Authorization: "Bearer " + token
+            }
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+            console.log("Group members:", data.members);
+
+            data.members.forEach(member => {
+                memberNames[String(member.userId)] = member.username;
+            });
+
+            groupMembersElement.textContent =
+                data.members.map(member => member.username).join(", ");
+        }
+
+    } catch (error) {
+        console.error("Error loading group members:", error);
+    }
+
+    // Load group messages
+    try {
         const response = await fetch(`/api/groups/${groupId}/messages`, {
             headers: {
                 Authorization: "Bearer " + token
@@ -97,7 +125,10 @@ async function openGroupChat(groupName, clickedGroup, groupId) {
                     : "received");
 
             const senderName = document.createElement("small");
-            senderName.textContent = message.senderName || "User";
+            senderName.textContent =
+                message.senderName ||
+                memberNames[String(message.senderId)] ||
+                "User";
 
             const messageText = document.createElement("div");
             messageText.textContent = message.content;
@@ -112,27 +143,6 @@ async function openGroupChat(groupName, clickedGroup, groupId) {
 
     } catch (error) {
         console.error("Error loading group messages:", error);
-    }
-
-    // Load group members
-    try {
-        const response = await fetch(`/api/groups/${groupId}/members`, {
-            headers: {
-                Authorization: "Bearer " + token
-            }
-        });
-
-        const data = await response.json();
-
-        if (response.ok && data.success) {
-            console.log("Group members:", data.members);
-
-            groupMembersElement.textContent =
-                data.members.map(member => member.username).join(", ");
-        }
-
-    } catch (error) {
-        console.error("Error loading group members:", error);
     }
 }
 
@@ -206,7 +216,11 @@ async function recordDeliveryAck(messageId) {
             return;
         }
 
-        console.log("Delivery ACK time recorded:", deliveryAckTime, "ms");
+        console.log(
+            "Delivery ACK time recorded:",
+            data.time,
+            "ms"
+        );
 
     } catch (error) {
         console.error("Error recording delivery ACK time:", error);
@@ -562,6 +576,8 @@ function searchContacts() {
     });
 }
 
+// Store registered users for group creation
+let availableUsers = [];
 
 // Load registered users from the backend
 async function loadContacts() {
@@ -588,10 +604,11 @@ async function loadContacts() {
             console.error("Could not load contacts:", data.message);
             return;
         }
+contactsList.innerHTML = "";
 
-        contactsList.innerHTML = "";
+availableUsers = data.users;
 
-        data.users.forEach(user => {
+data.users.forEach(user => {
 
             const contactElement = document.createElement("div");
             contactElement.className = "contact";
@@ -720,5 +737,96 @@ data.messages.forEach(message => {
 messagesArea.scrollTop = messagesArea.scrollHeight;
     } catch (error) {
         console.error("Error loading conversation history:", error);
+    }
+}
+// Show the group creation form
+function showCreateGroupForm() {
+
+    const form = document.getElementById("createGroupForm");
+    const checkboxes = document.getElementById("groupMembersCheckboxes");
+
+    form.style.display = "block";
+    checkboxes.innerHTML = "";
+
+    // Display available users as checkboxes
+    availableUsers.forEach(user => {
+
+        const label = document.createElement("label");
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = user.userId;
+
+        label.appendChild(checkbox);
+        label.appendChild(
+            document.createTextNode(" " + user.username)
+        );
+
+        checkboxes.appendChild(label);
+        checkboxes.appendChild(document.createElement("br"));
+    });
+}
+
+// Hide the group creation form
+function hideCreateGroupForm() {
+    document.getElementById("createGroupForm").style.display = "none";
+}
+// Create a new group
+async function createGroup() {
+
+    const groupName = document.getElementById("newGroupName").value.trim();
+    const token = sessionStorage.getItem("authToken");
+
+    // Get selected member IDs as numbers
+    const selectedMemberIds = Array.from(
+        document.querySelectorAll(
+            "#groupMembersCheckboxes input:checked"
+        )
+    ).map(checkbox => Number(checkbox.value));
+
+    if (!groupName) {
+        alert("Please enter a group name.");
+        return;
+    }
+
+    // The logged-in user is added automatically by the backend.
+    if (selectedMemberIds.length < 2) {
+        alert("Please select at least 2 other members.");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/groups", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: "Bearer " + token
+            },
+            body: JSON.stringify({
+                groupName: groupName,
+                memberIds: selectedMemberIds
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            console.error("Group creation failed:", data);
+            alert(data.message || "Could not create group.");
+            return;
+        }
+
+        alert("Group created successfully!");
+
+        document.getElementById("newGroupName").value = "";
+
+        hideCreateGroupForm();
+
+        // Refresh the sidebar to show the new group
+        await loadGroups();
+
+    } catch (error) {
+        console.error("Error creating group:", error);
+        alert("An error occurred while creating the group.");
     }
 }

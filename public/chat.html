@@ -30,8 +30,33 @@
            
 
             <!-- Groups section -->
-<div id="groupsList"></div>
+<div class="groups-section">
+    <h3>Groups</h3>
 
+    <button id="createGroupBtn" onclick="showCreateGroupForm()">
+        + Create Group
+    </button>
+<div id="createGroupForm" style="display: none;">
+
+    <h4>Create a new group</h4>
+
+    <input
+        type="text"
+        id="newGroupName"
+        placeholder="Enter group name"
+    >
+
+    <p>Select at least 2 other members:</p>
+
+    <div id="groupMembersCheckboxes"></div>
+
+    <button onclick="createGroup()">Create</button>
+
+    <button onclick="hideCreateGroupForm()">Cancel</button>
+
+</div>
+    <div id="groupsList"></div>
+</div>
         </aside>
 
         <!-- Main chat area -->
