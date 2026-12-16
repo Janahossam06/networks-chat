@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-14T11:58:12.002Z",
+  "date": "2026-12-16T11:46:37.662Z",
   "environment": {
     "node": "v26.14.0",
     "cpu": "13th Gen Intel(R) Core(TM) i9-13900H",
@@ -15,42 +15,42 @@
   "results": [
     {
       "clients": 1,
-      "avgConnectionMs": 11.11,
-      "avgBatchMs": 13.57,
-      "avgMetricsMs": 1.78,
-      "p95MetricsMs": 3.73,
+      "avgConnectionMs": 5.55,
+      "avgBatchMs": 6.76,
+      "avgMetricsMs": 1.3,
+      "p95MetricsMs": 2.24,
       "successfulRequests": 90
     },
     {
       "clients": 4,
-      "avgConnectionMs": 12.85,
-      "avgBatchMs": 19.08,
-      "avgMetricsMs": 1.73,
-      "p95MetricsMs": 3.09,
+      "avgConnectionMs": 7.85,
+      "avgBatchMs": 11.58,
+      "avgMetricsMs": 0.97,
+      "p95MetricsMs": 1.48,
       "successfulRequests": 90
     },
     {
       "clients": 10,
-      "avgConnectionMs": 23.36,
-      "avgBatchMs": 33.73,
-      "avgMetricsMs": 1.33,
-      "p95MetricsMs": 2.25,
+      "avgConnectionMs": 9.52,
+      "avgBatchMs": 14.2,
+      "avgMetricsMs": 0.83,
+      "p95MetricsMs": 1.2,
       "successfulRequests": 90
     },
     {
       "clients": 20,
-      "avgConnectionMs": 29.82,
-      "avgBatchMs": 44.17,
-      "avgMetricsMs": 1.5,
-      "p95MetricsMs": 2.34,
+      "avgConnectionMs": 14.02,
+      "avgBatchMs": 22.16,
+      "avgMetricsMs": 1,
+      "p95MetricsMs": 1.36,
       "successfulRequests": 90
     },
     {
       "clients": 50,
-      "avgConnectionMs": 57.24,
-      "avgBatchMs": 86.07,
-      "avgMetricsMs": 2.78,
-      "p95MetricsMs": 8.94,
+      "avgConnectionMs": 32.46,
+      "avgBatchMs": 48.31,
+      "avgMetricsMs": 1.02,
+      "p95MetricsMs": 1.5,
       "successfulRequests": 90
     }
   ]
