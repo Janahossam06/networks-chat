@@ -28,6 +28,13 @@ function displayMetrics(metrics) {
 
     document.getElementById("uptimeSeconds").textContent =
         metrics.uptimeSeconds + " seconds";
+
+        // Display the average delivery ACK time.
+document.getElementById("averageLatency").textContent =
+    (metrics.averageDeliveryAckTime || 0) + " ms";
+
+// Display the latest real delivery ACK measurements.
+displayLatencyChart(metrics.deliveryAckTimes || []);
 }
 
 // Display connected clients in the table
@@ -103,23 +110,19 @@ loadMonitoringData();
 setInterval(loadMonitoringData, 2000);
 
 
-// Keep the existing latency chart as sample data for now
-const sampleLatency = [
-    120,
-    180,
-    95,
-    210,
-    150,
-    130,
-    175,
-    100
-];
 
 function displayLatencyChart(latencyData) {
 
     const chartContainer = document.getElementById("latencyChart");
 
     chartContainer.innerHTML = "";
+
+    // Show a message when no real measurements exist yet.
+if (!latencyData || latencyData.length === 0) {
+    chartContainer.textContent =
+        "No delivery ACK measurements yet.";
+    return;
+}
 
     latencyData.forEach((latency, index) => {
 
@@ -158,7 +161,3 @@ function calculateAverageLatency(latencyData) {
     return (total / latencyData.length).toFixed(2);
 }
 
-displayLatencyChart(sampleLatency);
-
-document.getElementById("averageLatency").textContent =
-    calculateAverageLatency(sampleLatency) + " ms";

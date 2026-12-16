@@ -166,6 +166,54 @@ let customWs = null;
 
 const pendingCustomMessages = new Map();
 
+// Store delivery ACK start times for outgoing messages.
+const pendingDeliveryTimes = new Map();
+
+
+// Record the delivery ACK time for a message only once.
+async function recordDeliveryAck(messageId) {
+
+    const startTime = pendingDeliveryTimes.get(messageId);
+
+    // Ignore unknown messages or confirmations already recorded.
+    if (startTime === undefined) {
+        return;
+    }
+
+    // Remove the message immediately to prevent duplicate recording.
+    pendingDeliveryTimes.delete(messageId);
+
+    const deliveryAckTime = Number(
+        (performance.now() - startTime).toFixed(2)
+    );
+
+    try {
+        const response = await fetch("/api/metrics/delivery-ack", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: "Bearer " + sessionStorage.getItem("authToken")
+            },
+            body: JSON.stringify({
+                time: deliveryAckTime
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            console.error("Could not record delivery ACK time:", data);
+            return;
+        }
+
+        console.log("Delivery ACK time recorded:", deliveryAckTime, "ms");
+
+    } catch (error) {
+        console.error("Error recording delivery ACK time:", error);
+    }
+}
+
+
 if (selectedProtocol === "socketio" && authToken) {
     socket = io({
         auth: {
@@ -236,6 +284,8 @@ socket.on("message", (message) => {
 
 socket.on("delivered", (data) => {
     console.log("Message delivery confirmed:", data.id);
+
+    recordDeliveryAck(data.id);
 });
 
 }
@@ -337,6 +387,7 @@ customWs.onmessage = (event) => {
 
     else if (frame.op === "ACK" && frame.stage === "delivered") {
         console.log("Custom WebSocket delivery confirmed:", frame.id);
+        recordDeliveryAck(frame.id);
     }
 
     else if (frame.op === "ERROR") {
@@ -405,6 +456,8 @@ function sendMessage() {
         content: text,
         timestamp: new Date().toISOString()
     };
+    // Start measuring delivery ACK time.
+pendingDeliveryTimes.set(message.id, performance.now());
 
     // Socket.IO sending
     if (selectedProtocol === "socketio") {
