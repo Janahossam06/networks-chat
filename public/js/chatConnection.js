@@ -21,4 +21,6 @@
     onStatus:   (id, status) => { console.log('STATUS', id, status); emit('chat:status', { id, status }); },
     onPresence: (u, status) => { console.log('PRESENCE', u, status); emit('chat:presence', { userId: u, status }); },
   });
+   const select = document.querySelector('select');
+  if (select) select.value = protocol;
 })();
