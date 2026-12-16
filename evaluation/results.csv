@@ -5,3 +5,29 @@ localhost,Custom WebSocket,2,0.64,1.27,0.71,1.45,3520,202
 localhost,Socket.IO,2,0.58,1.13,0.63,1.22,3938,189
 localhost,Custom WebSocket,3,0.36,0.48,0.39,0.54,3910,202
 localhost,Socket.IO,3,0.44,0.57,0.47,0.61,4085,189
+localhost,Custom WebSocket,1,1.17,3.25,1.30,3.56,1197,202
+localhost,Socket.IO,1,0.85,1.66,0.94,1.86,3265,189
+localhost,Custom WebSocket,2,0.55,1.01,0.61,1.16,3630,202
+localhost,Socket.IO,2,0.58,1.11,0.63,1.23,3744,189
+localhost,Custom WebSocket,3,0.40,0.68,0.43,0.75,3374,202
+localhost,Socket.IO,3,0.44,0.59,0.48,0.66,4145,189
+localhost,Custom WebSocket,1,0.50,0.89,0.56,1.04,3398,202
+localhost,Socket.IO,1,0.82,2.14,0.91,2.29,2487,189
+localhost,Custom WebSocket,2,0.54,1.25,0.61,1.44,2953,202
+localhost,Socket.IO,2,1.04,2.50,1.14,2.73,2442,189
+localhost,Custom WebSocket,3,1.20,3.77,1.31,4.11,1654,202
+localhost,Socket.IO,3,1.10,2.56,1.19,2.89,1756,189
+localhost,Custom WebSocket,4,0.45,0.78,0.49,0.86,3586,202
+localhost,Socket.IO,4,0.57,1.21,0.62,1.34,3835,189
+localhost,Custom WebSocket,5,0.54,1.47,0.60,1.67,3716,202
+localhost,Socket.IO,5,0.41,0.51,0.45,0.55,3884,189
+localhost,Custom WebSocket,6,0.41,0.74,0.44,0.79,3129,202
+localhost,Socket.IO,6,0.53,0.81,0.57,0.89,4259,189
+localhost,Custom WebSocket,7,0.35,0.39,0.37,0.42,4323,202
+localhost,Socket.IO,7,0.53,0.73,0.57,0.82,3953,189
+localhost,Custom WebSocket,8,0.61,1.72,0.71,1.92,4216,202
+localhost,Socket.IO,8,0.57,0.80,0.67,0.89,2874,189
+localhost,Custom WebSocket,9,0.57,0.97,0.67,1.07,2771,202
+localhost,Socket.IO,9,0.72,1.28,0.79,1.38,3080,189
+localhost,Custom WebSocket,10,0.51,0.82,0.62,0.90,3277,202
+localhost,Socket.IO,10,0.93,1.31,1.05,1.53,3744,189
