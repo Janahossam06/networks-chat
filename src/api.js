@@ -1,5 +1,6 @@
 
 const express = require("express");
+const metrics = require("./metrics");
 
 const {
     registerUser,
@@ -147,6 +148,21 @@ function createApi(store) {
             });
         }
     }
+
+    // Record a client-reported delivery acknowledgment round-trip time (ms).
+    router.post("/metrics/delivery-ack", requireAuth, (req, res) => {
+        const { time } = req.body || {};
+        if (typeof time !== "number" || !Number.isFinite(time) ||
+            time < 0 || time > Number.MAX_SAFE_INTEGER) {
+            return res.status(400).json({
+                success: false,
+                error: "INVALID_DELIVERY_ACK_TIME",
+                message: "time must be a finite non-negative number in milliseconds"
+            });
+        }
+        metrics.recordDeliveryAckTime(time);
+        return res.json({ success: true });
+    });
 
     // Retrieve the currently authenticated user.
     router.get("/auth/me", requireAuth, (req, res) => {

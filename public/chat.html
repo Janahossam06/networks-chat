@@ -18,113 +18,67 @@
             <h2>Messages</h2>
 
             <input
-    type="text"
-    id="searchInput"
-    placeholder="Search contacts..."
-    onkeyup="searchContacts()"
->
+                type="text"
+                id="searchInput"
+                placeholder="Search contacts..."
+                onkeyup="searchContacts()"
+            >
 
-            <div class="contact active" onclick="openChat('Ahmed', this)">
-                <h3>Ahmed</h3>
-                <p class="last-message">Hey! How are you?</p>
-            </div>
-
-            <div class="contact" onclick="openChat('Sarah', this)">
-                <h3>Sarah</h3>
-                <p class="last-message">Hi! How was your day?</p>
-            </div>
-
-            <div class="contact" onclick="openChat('Omar', this)">
-                <h3>Omar</h3>
-                <p class="last-message">Thanks for your message.</p>
-            </div>
-
-            <div class="contact" onclick="openChat('Menna', this)">
-                <h3>Menna</h3>
-                <p class="last-message">Did you finish the assignment?</p>
-            </div>
-
-            <div class="contact" onclick="openChat('Youssef', this)">
-                <h3>Youssef</h3>
-                <p class="last-message">Let's meet tomorrow.</p>
-            </div>
-
-            <div class="contact" onclick="openChat('Salma', this)">
-                <h3>Salma</h3>
-                <p class="last-message">Thank you!</p>
-            </div>
-
-            <div class="contact" onclick="openChat('Ali', this)">
-                <h3>Ali</h3>
-                <p class="last-message">I'll send you the files.</p>
-            </div>
-
-            
-            <div class="contact" onclick="openChat('Nour', this)">
-                <h3>Nour</h3>
-                <p class="last-message">See you soon!</p>
-            </div>
-
-            <!-- Groups section -->
-          
+            <!-- Contacts will be loaded from the database -->
+            <div id="contactsList"></div>
 
            
-<div class="group-item" onclick="openGroupChat('ProjectTeam', this)">
-    <h3>Project Team</h3>
-    <p>4 members</p>
+
+            <!-- Groups section -->
+<div class="groups-section">
+    <h3>Groups</h3>
+
+    <button id="createGroupBtn" onclick="showCreateGroupForm()">
+        + Create Group
+    </button>
+<div id="createGroupForm" style="display: none;">
+
+    <h4>Create a new group</h4>
+
+    <input
+        type="text"
+        id="newGroupName"
+        placeholder="Enter group name"
+    >
+
+    <p>Select at least 2 other members:</p>
+
+    <div id="groupMembersCheckboxes"></div>
+
+    <button onclick="createGroup()">Create</button>
+
+    <button onclick="hideCreateGroupForm()">Cancel</button>
+
 </div>
-
-<div class="group-item" onclick="openGroupChat('StudyGroup', this)">
-    <h3>Study Group</h3>
-    <p>5 members</p>
+    <div id="groupsList"></div>
 </div>
-
-<div class="group-item" onclick="openGroupChat('Friends', this)">
-    <h3>Friends</h3>
-    <p>6 members</p>
-</div>
-
-
         </aside>
-
-
 
         <!-- Main chat area -->
         <main class="chat-area">
 
             <!-- Chat header -->
-            
-<header class="chat-header">
-    <h2 id="chatName">Ahmed</h2>
-    <p id="chatStatus">Online</p>
-    <p id="groupMembers"></p>
 
-    <div class="protocol-selection">
-        <label for="chatProtocol">Protocol:</label>
-        <select id="chatProtocol">
-            <option value="socketio">Socket.IO</option>
-            <option value="websocket">Custom WebSocket</option>
-        </select>
-    </div>
-</header>
-
+            <header class="chat-header">
+                <h2 id="chatName">Select a conversation</h2>
+<p id="chatStatus"></p>
+<p id="groupMembers"></p>
+                <div class="protocol-selection">
+                    <label for="chatProtocol">Protocol:</label>
+                    <select id="chatProtocol">
+                        <option value="socketio">Socket.IO</option>
+                        <option value="websocket">Custom WebSocket</option>
+                    </select>
+                </div>
+            </header>
 
             <!-- Messages section -->
-            <div class="messages" id="messages">
-
-                <div class="message received">
-                    Hey! How are you?
-                </div>
-
-                <div class="message sent">
-                    I'm good, thanks!
-                </div>
-
-                <div class="message received">
-                    Are you working on the project?
-                </div>
-
-            </div>
+            <div class="messages" id="messages"></div>
 
             <!-- Message input -->
             <div class="message-input">
@@ -144,7 +98,11 @@
 
     </div>
 
-   <script src="js/chat.js"></script>
+   <script src="/socket.io/socket.io.js"></script>
+<script src="js/reliableSocketIOClient.js"></script>
+<script src="js/reliableWsClient.js"></script>
+<script src="js/chatConnection.js"></script>
+<script src="js/chat.js"></script>
 
 </body>
 </html>

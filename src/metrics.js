@@ -20,6 +20,29 @@ const counters = {
 // Store timestamps of recently received messages.
 let recentMessages = [];
 
+// Recent client-reported delivery acknowledgment round-trip times (ms).
+const MAX_DELIVERY_ACK_SAMPLES = 100;
+const deliveryAckTimes = [];
+
+function recordDeliveryAckTime(time) {
+    if (
+        typeof time !== "number" ||
+        !Number.isFinite(time) ||
+        time < 0 ||
+        time > Number.MAX_SAFE_INTEGER
+    ) {
+        return false;
+    }
+
+    deliveryAckTimes.push(time);
+
+    if (deliveryAckTimes.length > MAX_DELIVERY_ACK_SAMPLES) {
+        deliveryAckTimes.shift();
+    }
+
+    return true;
+}
+
 function recordConnection() {
     counters.totalConnections++;
 }
@@ -64,9 +87,24 @@ function getMessagesPerSecond() {
     );
 }
 
+// Calculate the average delivery acknowledgement time.
+function getAverageDeliveryAckTime() {
+    if (deliveryAckTimes.length === 0) {
+        return 0;
+    }
+
+    const total = deliveryAckTimes.reduce(
+        (sum, time) => sum + time,
+        0
+    );
+
+    return Number(
+        (total / deliveryAckTimes.length).toFixed(2)
+    );
+}
+
 // Return all monitoring information.
 function getMetrics() {
-
     return {
         status: "online",
 
@@ -84,6 +122,10 @@ function getMetrics() {
 
         messagesPerSecond: getMessagesPerSecond(),
 
+        averageDeliveryAckTime: getAverageDeliveryAckTime(),
+
+        deliveryAckTimes: [...deliveryAckTimes],
+
         disconnections: counters.disconnections,
 
         errors: counters.errors,
@@ -98,9 +140,7 @@ function getMetrics() {
 
 // Compatibility adapter for Member 2's protocols.
 function increment(name) {
-
     switch (name) {
-
         case "connections":
             recordConnection();
             break;
@@ -127,9 +167,9 @@ function increment(name) {
     }
 }
 
-
 module.exports = {
     recordConnection,
+    recordDeliveryAckTime,
     recordDisconnection,
     recordMessageReceived,
     recordMessageForwarded,

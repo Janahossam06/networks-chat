@@ -1,54 +1,40 @@
-// Temporary sample monitoring data
-const sampleMetrics = {
-    activeConnections: 3,
-    totalConnections: 12,
-    messagesReceived: 45,
-    messagesForwarded: 42,
-    messagesPerSecond: 0.3,
-    disconnections: 4,
-    errors: 1,
-    duplicateMessages: 0,
-    uptimeSeconds: 3600,
-
-    connectedClients: [
-        {
-            userId: "Ahmed",
-            protocol: "Socket.IO",
-            connectedAt: "12:00 PM"
-        },
-        {
-            userId: "Sarah",
-            protocol: "WebSocket",
-            connectedAt: "12:05 PM"
-        },
-        {
-            userId: "Omar",
-            protocol: "Socket.IO",
-            connectedAt: "12:10 PM"
-        }
-    ]
-};
 
 // Display monitoring statistics on the dashboard
 function displayMetrics(metrics) {
 
-    document.getElementById("activeConnections").textContent = metrics.activeConnections;
+    document.getElementById("activeConnections").textContent =
+        metrics.activeConnections;
 
-    document.getElementById("totalConnections").textContent = metrics.totalConnections;
+    document.getElementById("totalConnections").textContent =
+        metrics.totalConnections;
 
-    document.getElementById("messagesReceived").textContent = metrics.messagesReceived;
+    document.getElementById("messagesReceived").textContent =
+        metrics.messagesReceived;
 
-    document.getElementById("messagesForwarded").textContent = metrics.messagesForwarded;
+    document.getElementById("messagesForwarded").textContent =
+        metrics.messagesForwarded;
 
-    document.getElementById("messagesPerSecond").textContent = metrics.messagesPerSecond;
+    document.getElementById("messagesPerSecond").textContent =
+        metrics.messagesPerSecond;
 
-    document.getElementById("disconnections").textContent = metrics.disconnections;
+    document.getElementById("disconnections").textContent =
+        metrics.disconnections;
 
-    document.getElementById("errors").textContent = metrics.errors;
+    document.getElementById("errors").textContent =
+        metrics.errors;
 
-    document.getElementById("duplicateMessages").textContent = metrics.duplicateMessages;
+    document.getElementById("duplicateMessages").textContent =
+        metrics.duplicateMessages;
 
-    document.getElementById("uptimeSeconds").textContent = metrics.uptimeSeconds + " seconds";
+    document.getElementById("uptimeSeconds").textContent =
+        metrics.uptimeSeconds + " seconds";
+
+        // Display the average delivery ACK time.
+document.getElementById("averageLatency").textContent =
+    (metrics.averageDeliveryAckTime || 0) + " ms";
+
+// Display the latest real delivery ACK measurements.
+displayLatencyChart(metrics.deliveryAckTimes || []);
 }
 
 // Display connected clients in the table
@@ -56,11 +42,9 @@ function displayConnectedClients(clients) {
 
     const tableBody = document.getElementById("clientsTableBody");
 
-    // Clear the table before adding new clients
     tableBody.innerHTML = "";
 
-    // Check if there are no connected clients
-    if (clients.length === 0) {
+    if (!clients || clients.length === 0) {
 
         const row = document.createElement("tr");
         const cell = document.createElement("td");
@@ -74,7 +58,6 @@ function displayConnectedClients(clients) {
         return;
     }
 
-    // Create a row for each connected client
     clients.forEach(client => {
 
         const row = document.createElement("tr");
@@ -86,7 +69,8 @@ function displayConnectedClients(clients) {
         protocolCell.textContent = client.protocol;
 
         const timeCell = document.createElement("td");
-        timeCell.textContent = client.connectedAt;
+        timeCell.textContent =
+            new Date(client.connectedAt).toLocaleTimeString();
 
         row.appendChild(userCell);
         row.appendChild(protocolCell);
@@ -96,31 +80,49 @@ function displayConnectedClients(clients) {
     });
 }
 
+// Fetch real monitoring data from the backend
+async function loadMonitoringData() {
 
-// Display the sample monitoring data
-displayMetrics(sampleMetrics);
+    try {
 
-displayConnectedClients(sampleMetrics.connectedClients);
+        const response = await fetch("/api/metrics", {
+            cache: "no-store"
+        });
 
-// Temporary sample message latency data
-const sampleLatency = [
-    120,
-    180,
-    95,
-    210,
-    150,
-    130,
-    175,
-    100
-];
+        if (!response.ok) {
+            throw new Error("Failed to fetch monitoring data");
+        }
+
+        const metrics = await response.json();
+
+        displayMetrics(metrics);
+        displayConnectedClients(metrics.connectedClients);
+
+    } catch (error) {
+
+        console.error("Monitoring API error:", error);
+
+    }
+}
+
+// Refresh monitoring data every 2 seconds
+loadMonitoringData();
+setInterval(loadMonitoringData, 2000);
 
 
-// Display message latency chart
+
 function displayLatencyChart(latencyData) {
 
     const chartContainer = document.getElementById("latencyChart");
 
     chartContainer.innerHTML = "";
+
+    // Show a message when no real measurements exist yet.
+if (!latencyData || latencyData.length === 0) {
+    chartContainer.textContent =
+        "No delivery ACK measurements yet.";
+    return;
+}
 
     latencyData.forEach((latency, index) => {
 
@@ -130,7 +132,8 @@ function displayLatencyChart(latencyData) {
 
         const messageLabel = document.createElement("span");
 
-        messageLabel.textContent = "Message " + (index + 1) + ": " + latency + " ms";
+        messageLabel.textContent =
+            "Message " + (index + 1) + ": " + latency + " ms";
 
         messageLabel.style.display = "block";
         messageLabel.style.marginBottom = "5px";
@@ -149,22 +152,12 @@ function displayLatencyChart(latencyData) {
     });
 }
 
-// Calculate average message latency
 function calculateAverageLatency(latencyData) {
 
-    const total = latencyData.reduce((sum, latency) => sum + latency, 0);
+    const total = latencyData.reduce(
+        (sum, latency) => sum + latency, 0
+    );
 
     return (total / latencyData.length).toFixed(2);
 }
-
-
-// Display sample latency chart
-displayLatencyChart(sampleLatency);
-
-// Display average message latency
-const averageLatency = calculateAverageLatency(sampleLatency);
-
-document.getElementById("averageLatency").textContent =
-    averageLatency + " ms";
-
 

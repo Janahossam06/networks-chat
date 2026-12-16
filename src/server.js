@@ -2,10 +2,7 @@
 const express = require("express");
 const http = require("http");
 const path = require("path");
-const {
-    addConnection,
-    removeConnection
-} = require("./connections");
+
 
 const DbStore = require("./reliability/dbStore");
 const createApi = require("./api");
@@ -27,32 +24,11 @@ const store = new DbStore();
 // Initialize both real-time messaging protocols.
 
 // Initialize both messaging protocols.
-const { io, wss, bus } = attachProtocols(server, {
+const { io, wss } = attachProtocols(server, {
     store: store,
     metrics: metrics
 });
 
-// Register authenticated connections from both protocols.
-bus.on("connected", ({
-    connectionId,
-    userId,
-    protocol,
-    send
-}) => {
-
-    addConnection(
-        connectionId,
-        userId,
-        send,
-        protocol === "io" ? "socketio" : "websocket"
-    );
-});
-
-// Remove disconnected clients.
-bus.on("disconnected", ({ connectionId }) => {
-
-    removeConnection(connectionId);
-});
 
 
 // Network configuration.
